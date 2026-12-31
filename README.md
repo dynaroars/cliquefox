@@ -2,6 +2,18 @@
 
 **AMC** implements a parallel Ant-based algorithm to find a maximum clique from a given graph. It can be used with a compiler (e.g. GCC) that supports OpenMP for parallelism.
 
+## [CliqueFox](cliquefox/)
+
+CliqueFox searches for a maximum clique.
+It reads an ASCII DIMACS graph and returns a feasible solution in JSON without proving optimality.
+
+```sh
+make -C cliquefox
+cliquefox/cliquefox graph.dimacs --time 10 --seed 42 --threads 4
+```
+
+Use `cliquefox/cliquefox --help` for search options.
+
 ## Requires
 * C++ Compiler
 
