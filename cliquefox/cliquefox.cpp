@@ -53,7 +53,7 @@ static Graph read_graph(const std::string& path) {
             std::string format;
             int edge_count;
             if (header || !(input >> format >> graph.n >> edge_count) ||
-                format != "edge" || graph.n < 0 || edge_count < 0) {
+                (format != "edge" && format != "col") || graph.n < 0 || edge_count < 0) {
                 throw std::runtime_error("invalid DIMACS header");
             }
             graph.words = (graph.n + 63) / 64;
@@ -79,6 +79,7 @@ class CliqueSearch {
 public:
     CliqueSearch(const Graph& graph, Clock::time_point deadline, std::uint64_t seed, Exchange* shared)
         : graph_(graph), rng_(seed), deadline_(deadline), shared_(shared),
+          log_(shared ? shared->diagnostics() : nullptr),
           member_(graph_.n, false), missing_(graph_.n, 0),
           position_(graph_.n, -1), tabu_until_(graph_.n, 0), blocker_(graph_.n), penalty_(graph_.n) {
         rank_.resize(graph_.n);
@@ -125,7 +126,10 @@ public:
             grow();
             int stagnant = 0;
             const int plateau_limit = std::max(40, 5 * static_cast<int>(best_.size()));
-            while (!expired() && stagnant < plateau_limit) {
+            while (stagnant < plateau_limit) {
+                const auto tick = Clock::now();
+                if (tick >= deadline_) break;
+                if (log_) log_->sample(tick, deadline_, "swap", member_);
                 if (!swap_vertex() && !(long_search && stagnant % 8 == 0 && displace_pair())) break;
                 const std::size_t before = best_.size();
                 grow();
@@ -149,6 +153,7 @@ private:
     std::mt19937_64 rng_;
     Clock::time_point deadline_;
     Exchange* shared_;
+    WorkerLog* log_;
     std::vector<int> rank_;
     std::vector<unsigned char> member_;
     std::vector<int> missing_;
@@ -261,7 +266,10 @@ private:
         for (int u : best_) flip(u, 0);
         int dropped = -1;
         std::uint64_t next_restart = n + restart_interval;
-        for (std::uint64_t iteration = n; !expired(); ++iteration) {
+        for (std::uint64_t iteration = n; ; ++iteration) {
+            const auto tick = Clock::now();
+            if (tick >= deadline_) break;
+            if (log_) log_->sample(tick, deadline_, "repair", selected);
             const auto step = static_cast<unsigned>(iteration);
             if ((step << id_bits) == 0)
                 for (auto& k : key) k &= ~(unit - 1 - id_mask);
