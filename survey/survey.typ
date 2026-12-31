@@ -1,126 +1,109 @@
 #import "@preview/cetz:0.4.2": canvas, draw
 #set document(title: "The Maximum Clique Problem: Algorithms, Benchmarks, and Evidence", keywords: ("maximum clique", "heuristics", "exact algorithms", "benchmarking"))
-#let blue = rgb("#174b77")
-#let ink = rgb("#1d2932")
-#let quiet = rgb("#536474")
-#let linecol = rgb("#a4b3c0")
-#let gold = rgb("#ad510d")
-#let sans(body) = text(font: "Liberation Sans", body)
-#set page(paper: "us-letter", margin: (x: 0.94in, top: 0.9in, bottom: 0.86in),
-  header: context if counter(page).get().first() > 1 {
-    set text(size: 8.4pt, fill: quiet)
-    sans[THE MAXIMUM CLIQUE PROBLEM #h(1fr) SURVEY DRAFT  /  DECEMBER 2026]
-    v(-4pt)
-    line(length: 100%, stroke: 0.45pt + linecol)
-  },
-  footer: context {
-    set text(size: 9pt, fill: quiet)
-    sans[ROARS  /  CliqueFox and NPBench #h(1fr) #counter(page).display("1") ]
-  })
-#set text(font: "Liberation Serif", size: 12pt, fill: ink, lang: "en")
-#set par(justify: true, leading: 0.64em, spacing: 0.92em)
+#set page(
+  paper: "us-letter",
+  margin: (top: 1in, bottom: 1in, left: 1in, right: 1in),
+  numbering: "1",
+  number-align: center,
+)
+#set text(font: "Liberation Serif", size: 11pt, lang: "en")
+#set par(justify: true, leading: 0.55em, spacing: 0.9em)
 #set heading(numbering: "1.", supplement: [§])
-#show heading: set text(fill: blue)
-#show heading.where(level: 1): set text(size: 16pt)
-#show heading.where(level: 2): set text(size: 13pt)
-#show heading: set block(above: 1.14em, below: 0.72em)
+#show heading: set block(above: 1.1em, below: 0.7em)
 #show ref: it => {
   let e = it.element
   if e != none and e.func() == heading {
     link(e.location(), [§#numbering("1.1", ..counter(heading).at(e.location()))])
   } else { it }
 }
-#show link: set text(fill: blue)
 #show raw: set text(font: "Liberation Mono", size: 0.85em)
 #show figure.where(kind: table): set figure(supplement: [Tab.])
 #show figure.where(kind: table): set figure.caption(position: top)
 #show figure.where(kind: image): set figure(supplement: [Fig.])
-#show figure.caption: set text(size: 10pt)
+#show figure.caption: set text(size: 9.5pt)
 #show figure.caption: set par(justify: false)
-#set figure(gap: 0.7em)
+#set figure(gap: 0.65em)
 #show figure: set block(above: 1em, below: 1em)
-#show table: set text(size: 10.3pt)
+#show table: set text(size: 9.5pt)
 #show table: set par(justify: false, leading: 0.39em)
-#set table(stroke: none, inset: (x: 4pt,y: 3.6pt))
-#let top = table.hline(stroke: 0.85pt + blue)
-#let mid = table.hline(stroke: 0.48pt + linecol)
-#let bot = table.hline(stroke: 0.8pt + blue)
+#set table(stroke: none, inset: (x: 4pt, y: 3.4pt))
+#let top = table.hline(stroke: 0.08em)
+#let mid = table.hline(stroke: 0.05em)
+#let bot = table.hline(stroke: 0.08em)
 #let paragraph(title, body) = {
-  text(weight: "bold")[#highlight(fill: gray.lighten(77%))[#title] ]
+  text(weight: "bold")[#highlight(fill: gray.lighten(70%))[#title] ]
   body
 }
-#let fox = smallcaps("CliqueFox")
-#let np = smallcaps("NPBench")
-#let note(body) = block(width: 100%, fill: rgb("#f1f5f8"), inset: 9pt, stroke: (left: 2pt + blue), body)
-#let pg = pagebreak(weak: true)
+#let tl(name) = smallcaps(name)
+#let fox = tl("CliqueFox")
+#let np = tl("NPBench")
+#let note(body) = block(width: 100%, fill: luma(245), inset: 9pt, stroke: (left: 1.5pt + luma(90)), body)
 
-#text(fill: quiet, size: 9.4pt)[#sans[SURVEY DRAFT #h(1fr) 31 DECEMBER 2026]]
+#align(center)[
+  #text(size: 1.4em, weight: "bold")[The Maximum Clique Problem: \ Algorithms, Benchmarks, and Evidence]
+  #v(4pt)
+  ThanhVu Nguyen \
+  George Mason University \
+  #link("mailto:tvn@roars.dev")[`tvn@roars.dev`]
+  #v(2pt)
+  #text(size: 0.9em, fill: luma(80))[Survey Draft · December 2026]
+]
 #v(6pt)
-#text(size: 23pt, weight: "bold", fill: blue)[The Maximum Clique Problem]
-#v(-2pt)
-#text(size: 15pt, fill: ink)[Algorithms, Benchmarks, and Evidence]
-#v(5pt)
-#paragraph[Abstract][
-A maximum clique is a largest set of pairwise adjacent vertices in a graph.
-On one widely studied 4,000-vertex graph, researchers spent more than a decade trying to improve a solution of size 99 by one vertex.
-Once a solution of size 100 became available, checking that it was optimal required only a list of vertices and a partition of the graph.
-We use this difference between finding, proving, and checking a solution to review maximum clique algorithms, benchmark collections, and computational challenges.
 
-We trace the problem from sociometry to modern exact, heuristic, parallel, and learning-based solvers.
-We independently check the published certificate for `frb100-40` and analyze 2,450 verified solutions from four implementations on 121 graphs.
-In the one-second comparison, #fox and NuMVC tie on 107 graphs, yet their differences concentrate in particular graph families.
-We examine how time limits, statistical summaries, and the choice of test graphs affect conclusions about which solver to use.
+#paragraph[Abstract][
+The Maximum Clique Problem (MCP) asks for a largest set of pairwise adjacent vertices in an undirected graph, and it remains a foundational benchmark in combinatorial optimization, graph theory, and formal reasoning.
+Despite decades of algorithmic progress, finding a large clique, proving that no larger clique exists, and independently checking a claimed solution require fundamentally different computational effort.
+On the widely studied 4,000-vertex benchmark `frb100-40`, for example, researchers spent over a decade trying to improve a known solution of size 99 by a single vertex, yet once a size-100 witness was discovered, verifying its optimality required only the vertex list and a simple partition of the graph.
+In this survey, we use this distinction between finding, proving, and checking a solution to organize maximum clique algorithms, benchmark suites, and empirical evaluation practices.
+
+We trace the field from early sociometry to modern exact, heuristic, parallel, and learning-based solvers, and we pair our literature review with direct computational verification.
+Specifically, we (i) independently verify the published size-100 optimality certificate for `frb100-40`, (ii) analyze 2,450 verified solutions from four heuristic solvers (#fox, #tl("NuMVC"), #tl("FastWClq"), and #tl("AMC")) across 121 benchmark graphs under a one-second budget, and (iii) evaluate feature-based solver selection and four-worker parallel overlap in #fox.
+Our experiments show that #fox and #tl("NuMVC") tie on 107 of 121 graphs by median clique size, while their disagreements concentrate in specific families (e.g., `brock` and `frb`).
+We also demonstrate how time budgets, aggregation metrics, and benchmark composition directly shape conclusions about solver performance.
 ]
 
-= What does it mean to solve a graph? <intro>
-Consider two questions about a compatibility graph.
-Can we exhibit 80 mutually compatible objects?
-Can we rule out a set of 81?
-For the first, a reader can check the 3,160 pairs in a proposed set of 80.
-For the second, the reader needs an argument that covers every possible choice of 81 objects.
-On the benchmark `C2000.9`, the catalog records a clique of 80, whereas a December 2026 preprint reports an upper bound of 168~@npbench @krpan.
-A solver returning 80 has matched a published feasible value.
-The interval still contains 89 possible integer answers.
+= Introduction <intro>
+Finding a large clique in a graph and proving that no larger clique exists are two very different computational tasks.
+To certify that a compatibility graph contains 80 mutually compatible objects, a solver only needs to return the 80 vertices, and any independent checker can verify all 3,160 pairwise edges in milliseconds.
+In contrast, ruling out a clique of size 81 requires an argument that covers every possible 81-vertex subset in the graph.
+On the well-known DIMACS benchmark `C2000.9`, e.g., the #np catalog records a known clique of size 80, whereas a December 2026 preprint reports an upper bound of 168~@npbench @krpan.
+In other words, a solver that returns a clique of size 80 matches the best published feasible solution, yet 89 integer values still remain open between the lower and upper bounds.
 
-We organize this survey around the evidence a solver returns.
-An application may need a witness by a deadline, an exact objective value, all solutions meeting a criterion, or an independently checkable proof.
-These requirements determine which algorithms make reasonable comparisons and which measurements answer the user's question.
+In this survey, we organize maximum clique research around the exact evidence that a solver produces.
+Depending on the application, a user may require (i) a high-quality feasible clique (a witness) within a strict time limit, (ii) an exact optimal value, (iii) all cliques satisfying a given criterion, or (iv) an independently checkable proof of optimality.
+These output requirements determine which algorithms are comparable in practice and which experimental metrics actually answer the user's question.
 
 #paragraph[Scope][
-We review finite, simple, undirected graphs and give special attention to unweighted maximum clique.
-We include related objectives where a change in the objective or representation affects a computational claim.
-We conducted a narrative review through December 2026, starting with earlier surveys and following references to original algorithms, experiments, and recent preprints.
-We use primary papers, challenge archives, public implementations, and the frozen #np data distributed with this draft.
-Our experiments cover four heuristics, while our discussion of exact solvers draws on published studies.
-We make no claim of exhaustive coverage.
+We focus on finite, simple, undirected graphs and give primary attention to the unweighted Maximum Clique Problem (MCP), while also covering related variants (e.g., weighted cliques and maximal clique enumeration) whenever a change in objective or graph representation alters computational claims.
+Our narrative review covers literature through December 2026, building from earlier surveys and tracing references back to original algorithms, benchmark archives, public implementations, and recent preprints.
+For empirical evidence, we combine published exact-solver studies with our own controlled experiments on four heuristic solvers using the frozen 31 December 2026 #np snapshot distributed with this draft.
+Rather than aiming for an exhaustive catalog of every published heuristic, we emphasize how algorithmic ideas connect to the verifiable evidence preserved in modern benchmarks.
 ]
 
 #paragraph[Reading guide][
-@problem through @models introduce the problems and their history.
-@classes through @learn review methods.
-@bench and @challenge cover datasets and competitions.
-@solvers through @workers examine published records and our experiments.
-@evaluate and @practice cover evaluation and solver selection.
+@problem through @models introduce the core problem formulations, historical context, complexity barriers, and modeling applications.
+@classes through @learn review algorithmic families, spanning tractable graph classes, exact branch-and-bound, mathematical programming and proof logging, sparse and parallel search, local-search heuristics, and machine learning.
+@bench and @challenge examine benchmark suites, file integrity, and competition protocols.
+@solvers through @workers analyze published exact-solver comparisons alongside our own certificate verification, heuristic evaluation, solver-selection, and parallel-overlap experiments.
+Finally, @evaluate and @practice distill practical guidelines for empirical evaluation, solver selection, and open research questions, and @conclusion concludes the survey.
 ]
 
-#pg
-= One graph, several different problems <problem>
-Let $G=(V,E)$ have $n$ vertices and $m$ edges.
-A *clique* is a set $C subset.eq V$ whose distinct members are pairwise adjacent.
-A clique is *maximal* if no vertex can be added, and *maximum* if its size equals the clique number $omega(G)$.
-Every maximum clique is maximal.
-The converse fails even on a small connected graph.
+= Problem Formulation and Variants <problem>
+Let $G = (V, E)$ be a simple undirected graph with $n = abs(V)$ vertices and $m = abs(E)$ edges.
+A *clique* is a vertex subset $C subset.eq V$ in which every pair of distinct vertices is connected by an edge.
+We call a clique *maximal* if no additional vertex from $V without C$ can be added without breaking pairwise adjacency, and *maximum* if its cardinality equals the *clique number* $omega(G)$, i.e., the largest clique size in $G$.
+Every maximum clique is automatically maximal, but the converse fails even on tiny connected graphs.
 
 #figure(
   canvas(length: 0.95cm, {
     import draw: *
     let pts = ((0,1.5),(1.5,2.6),(1.5,0.4),(3,1.5),(5,1.5),(6.4,2.6),(6.4,0.4))
     for (i,j) in ((0,1),(0,2),(0,3),(1,2),(1,3),(2,3),(3,4),(4,5),(4,6),(5,6)) {
-      line(pts.at(i),pts.at(j),stroke: 0.9pt + quiet)
+      line(pts.at(i),pts.at(j),stroke: 0.8pt + luma(60))
     }
     for (i,p) in pts.enumerate() {
-      circle(p,radius: 0.32, fill: if i < 4 {blue} else {gold}, stroke: none)
-      content(p,text(fill:white,size:10pt,weight:"bold",str(i+1)))
+      circle(p,radius: 0.32, fill: if i < 4 { rgb("#dce8f5") } else { luma(242) }, stroke: 0.9pt + black)
+      content(p,text(fill:black,size:10pt,weight:"bold",str(i+1)))
     }
     content((1.5,-0.35),[Maximum, size 4])
     content((5.7,-0.35),[Maximal, size 3])
@@ -129,572 +112,465 @@ The converse fails even on a small connected graph.
       content((8.1,1.95-i*0.54),text(font:"Liberation Mono",size:9.3pt,s),anchor:"west")
     }
   }), kind: image,
-  caption: [A witness and a matching bound. Vertices 1–4 form a clique, and the four classes on the right give a proper coloring of the entire graph.],
+  caption: [A witness and a matching upper bound on a seven-vertex graph. Vertices 1–4 (shaded) form a maximum clique of size four, vertices 5–7 form a maximal clique of size three that cannot be extended, and the four color classes on the right certify $omega(G) <= 4$.],
 ) <example>
-In @example, the triangle on vertices 5–7 cannot grow.
-Vertex 4 sees vertex 5, but neither 6 nor 7.
-The four vertices on the left certify $omega(G) >= 4$.
-Because members of a clique require different colors, the displayed coloring certifies $omega(G) <= 4$.
-A proper coloring always gives an upper bound, but equality can fail, e.g., a five-cycle has clique number two and chromatic number three.
 
-== Decision, optimization, and enumeration
-The decision problem asks whether $omega(G) >= k$.
-Optimization asks for the largest value or a set attaining it.
-Enumerating all maximum cliques can require much more output than returning one witness.
-For example, take $t$ disjoint groups of three vertices each, with edges precisely between vertices in different groups.
-Every choice of one vertex per group is a maximum clique.
-An input with $3t$ vertices thus has $3^t$ answers, even before considering the time to find them~@moon.
+@example illustrates this distinction alongside a matching optimality certificate.
+On the right side of the graph, the triangle on vertices 5–7 is maximal because vertex 4 connects to vertex 5 but to neither 6 nor 7, so no single vertex can extend the triangle.
+On the left side, vertices 1–4 form a four-clique that immediately certifies the lower bound $omega(G) >= 4$.
+Because no two vertices in a clique can share the same color in a proper vertex coloring, the four-coloring displayed on the right simultaneously certifies the upper bound $omega(G) <= 4$, settling $omega(G) = 4$.
+That said, proper coloring always provides a valid upper bound ($omega(G) <= chi(G)$), yet equality does not hold in general, e.g., a five-cycle has clique number two and chromatic number three.
 
-Bron and Kerbosch's classic algorithm enumerates maximal cliques~@bron.
-Reporting the largest among them is correct, but the output can include exponentially many sets irrelevant to a request for one optimum.
-An application requiring all maximal sets, in contrast, must account for that output in both time and space~@deg.
+== Decision, Optimization, and Enumeration
+In practice, maximum clique tasks appear in three closely related forms: (i) the *decision* problem, which asks whether $omega(G) >= k$ for a given integer $k$; (ii) the *optimization* problem, which asks for the exact value $omega(G)$ and a witness clique attaining it; and (iii) *enumeration*, which asks for all maximal (or all maximum) cliques.
+Enumerating every maximum clique can require exponentially more output than returning a single optimum.
+For example, consider a graph built from $t$ disjoint groups of three vertices each, with edges placed between every pair of vertices belonging to different groups (a Moon–Moser graph).
+Selecting one vertex from each group yields a maximum clique of size $t$, so this $3t$-vertex graph contains $3^t$ distinct maximum cliques even before accounting for the search time required to locate them~@moon.
 
-== Independent sets, covers, and complements
-Write $overline(G)$ for the complement, $alpha$ for the independence number, and $tau$ for minimum vertex-cover size.
-A set is complete in $G$ exactly when it is independent in $overline(G)$.
-The vertices outside an independent set meet every edge of the same graph.
-Consequently,
+The classic Bron–Kerbosch algorithm enumerates all maximal cliques in a graph~@bron.
+While we can solve MCP by running Bron–Kerbosch and keeping the largest clique seen, doing so may generate exponentially many maximal cliques that are irrelevant when we only need a single optimum.
+Conversely, applications that genuinely require every maximal clique must measure both enumeration delay and output memory~@deg.
+
+== Independent Sets, Covers, and Complements
+MCP is algebraically equivalent to two other classic graph problems via graph complementation.
+Let $overline(G)$ denote the complement of $G$, $alpha(G)$ the *independence number* (size of a largest pairwise nonadjacent vertex set), and $tau(G)$ the *minimum vertex-cover size* (fewest vertices touching every edge).
+A vertex subset is a clique in $G$ if and only if it is an independent set in $overline(G)$, and the complement of an independent set within $V$ is always a vertex cover of the same graph.
+Thus,
 $ omega(G) = alpha(overline(G)) = n - tau(overline(G)). $
-The first complement changes edges, whereas the second changes the selected vertices.
-Confusing them can produce plausible scores for the wrong problem.
-For example, a cover of size three in the complement of @example leaves a clique of size four in the original graph.
+Notice that the two complements act on different objects: $overline(G)$ flips edges to nonedges, whereas $n - tau(overline(G))$ flips selected vertices to unselected vertices.
+Confusing these two transformations is a common source of silent bugs that can produce plausible-looking clique sizes for the wrong graph.
+In @example, e.g., a minimum vertex cover of size three in $overline(G)$ leaves behind a four-vertex independent set in $overline(G)$, which corresponds directly to the four-clique in $G$.
 
-#pg
-= From group structure to computational benchmarks <history>
-Luce and Perry used matrices to study groups in sociometry in 1949~@luce.
-Harary and Ross subsequently described a procedure for identifying cliques from a group matrix~@har.
-Their question remains relevant to modern software.
-If two overlapping groups are both of interest, returning only the larger one discards information about the other.
+= Historical Background and Complexity <history>
+Clique analysis predates modern complexity theory by more than two decades.
+In 1949, Luce and Perry introduced adjacency matrices to identify cohesive subgroups ("cliques") in sociometry~@luce, and Harary and Ross later formalized a procedure for extracting them from group matrices~@har.
+Their motivating observation still applies to modern graph software: when two overlapping communities are both meaningful, returning only the single largest clique discards valid structural information about the other.
 
 #figure(table(columns:(1.2fr,3fr,3.5fr),align:left,
  top, [Period], [Representative work], [What changed], mid,
- [1949–1957], [Luce and Perry, Harary and Ross~@luce @har], [Group membership became a graph property amenable to computation.],
- [1965–1979], [Motzkin and Straus, Moon and Moser, Lovász~@motzkin @moon @lovasz], [Continuous formulations, output-size limits, and semidefinite bounds clarified different aspects of the problem.],
- [1972–1973], [Karp, Bron and Kerbosch~@karp @bron], [Complexity and enumeration became distinct lines of study.],
- [1986–1996], [Balas and Yu, Carraghan and Pardalos, DIMACS~@balas @carr @dimacs], [Exact methods could be compared on a shared corpus.],
- [2000–2010], [Tomita and colleagues, Pullan and Hoos, Li and Quan~@tomita @dls @bli], [Coloring, adaptive local search, and logical reasoning became central to implementations.],
- [2011–2020], [Rossi et al., Chang, Walteros and Buchanan, Gocht et al.~@pmc @chang @wal @prove], [Sparse networks and checkable proofs brought different performance criteria.],
- [2021–2026], [CliSAT, HP-MC, and the FRB certificate~@clisat @hpmc @frb], [Structured dense graphs, multicore sparse graphs, and individual records require separate evidence.],
- bot),caption:[Selected milestones. The periods overlap because the questions developed concurrently.]) <time>
-@time shows why a single chronology of running-time records would miss much of the history.
-The number of maximal sets is an output constraint, the quality of a bound is a mathematical property, and the cost of finding a particular witness is an empirical observation.
+ [1949–1957], [Luce and Perry, Harary and Ross~@luce @har], [Group membership became a formal graph property amenable to algorithmic extraction.],
+ [1965–1979], [Motzkin and Straus, Moon and Moser, Lovász~@motzkin @moon @lovasz], [Continuous formulations, output-size bounds, and semidefinite relaxations clarified distinct facets of MCP.],
+ [1972–1973], [Karp, Bron and Kerbosch~@karp @bron], [Worst-case complexity and maximal clique enumeration split into separate research tracks.],
+ [1986–1996], [Balas and Yu, Carraghan and Pardalos, DIMACS~@balas @carr @dimacs], [Exact branch-and-bound methods gained a shared benchmark corpus for head-to-head comparison.],
+ [2000–2010], [Tomita et al., Pullan and Hoos, Li and Quan~@tomita @dls @bli], [Greedy coloring bounds, adaptive local search, and logical reasoning became central to solver design.],
+ [2011–2020], [Rossi et al., Chang, Walteros and Buchanan, Gocht et al.~@pmc @chang @wal @prove], [Large sparse networks and independently checkable proofs introduced new performance criteria.],
+ [2021–2026], [#tl("CliSAT"), #tl("HP-MC"), and the FRB certificate~@clisat @hpmc @frb], [Structured dense graphs, multicore sparse graphs, and verified benchmark records require separate evidence.],
+ bot),caption:[Selected milestones in maximum clique research from 1949 through 2026. Periods overlap because theoretical, algorithmic, and empirical lines of work evolved concurrently.]) <time>
 
-== What complexity theory tells us
-Karp included CLIQUE among the NP-complete decision problems~@karp.
-Here $k$ is part of the input.
-For every fixed $k$, checking all $k$-subsets takes polynomial time, although the exponent depends on $k$.
-The parameterized problem is W[1]-complete with respect to $k$, which makes a general running time of the form $f(k)n^c$ unlikely under standard parameterized complexity assumptions~@downey.
+As we summarize in @time, a single timeline of fastest running times would miss how the problem itself evolved.
+The worst-case count of maximal cliques is an output-size property, the tightness of a relaxation is a mathematical property, and the time needed to locate a witness on a benchmark is an empirical observation about a specific implementation and hardware setup.
 
-For every fixed $0 < epsilon < 1$, approximating maximum clique within a factor $n^(1-epsilon)$ is NP-hard~@zuckj.
-This worst-case statement is compatible with rapid success on many measured instances.
-It also explains why a high empirical hit rate on a chosen suite gives little information about approximation guarantees on arbitrary graphs.
+#paragraph[Complexity and inapproximability][
+Karp established that the CLIQUE decision problem is NP-complete when $k$ is part of the input~@karp.
+For any fixed constant $k$, checking all $binom(n, k)$ subsets takes polynomial time $O(n^k)$, yet the exponent grows directly with $k$.
+Parameterized complexity sharpens this barrier: CLIQUE is W[1]-complete with respect to $k$, meaning that a fixed-parameter tractable running time of the form $f(k) n^c$ (for any computable function $f$ and constant $c$) is unlikely under standard complexity assumptions~@downey.
+]
+
+Approximation is equally hard in the worst case.
+Zuckerman proved that for every fixed $0 < epsilon < 1$, approximating $omega(G)$ within a factor of $n^(1-epsilon)$ is NP-hard~@zuckj.
+This worst-case barrier does not contradict the fact that modern solvers quickly solve many structured or sparse real-world graphs.
+However, it does explain why a high empirical success rate on a curated benchmark suite provides no worst-case approximation guarantee on arbitrary inputs.
 
 #paragraph[Earlier surveys][
-Pardalos and Xue~@pardalos and Bomze et al.~@bomze cover early discrete and continuous methods.
-Wu and Hao~@wu review exact and heuristic algorithms, and Marino et al.~@review extend the discussion to learning and quantum approaches.
-We emphasize the connection between these methods and the evidence preserved by current benchmarks.
+Pardalos and Xue~@pardalos and Bomze et al.~@bomze provide classic surveys of early discrete, exact, and continuous formulations.
+Wu and Hao~@wu review modern exact and heuristic algorithms, while Marino et al.~@review extend the discussion to machine learning and quantum approaches.
+In this survey, we complement those reviews by linking algorithmic families directly to the verifiable evidence, benchmark records, and experimental protocols used to evaluate them today.
 ]
 
-#pg
-= Modeling choices and applications <models>
-A compatibility graph represents a collection of choices.
-Each vertex is a choice, and an edge means that two choices can coexist.
-This representation is exact when every obstruction to a proposed solution already occurs in some pair.
-A budget that allows any two projects but forbids three provides a simple counterexample.
-All three projects form a triangle, although the budget precludes selecting the triangle.
+= Modeling Choices and Applications <models>
+At a high level, a compatibility graph models a set of discrete choices in which each vertex represents a candidate choice and each edge indicates that two choices can coexist.
+This representation is exact if and only if every conflict among choices is pairwise.
+When global or higher-order constraints exist, the graph model becomes only an approximation, e.g., a budget that permits any two projects but forbids funding all three forms a triangle in the compatibility graph even though the three-vertex clique violates the budget.
 
-== Correspondence and matching
-Suppose we want to match part of one labeled graph to part of another.
-A vertex in an association graph represents a possible correspondence $(u,v)$ between the two graphs.
-Two correspondences can coexist when they use distinct endpoints on each side and respect the required relationship between endpoints.
-For an induced common subgraph, the two endpoint pairs must agree on both adjacency and nonadjacency.
-A clique then describes a consistent partial matching~@molecule @prove.
+== Correspondence and Matching
+A major application of MCP is matching substructures across two labeled graphs (e.g., comparing chemical molecules or protein structures).
+In this *association graph* construction, each vertex represents a candidate correspondence $(u, v)$ pairing a vertex $u$ from the first graph with a vertex $v$ from the second.
+Two correspondences are connected by an edge when they use distinct endpoints on both sides and preserve the required structural relation, e.g., agreeing on both adjacency and nonadjacency when searching for a maximum common induced subgraph.
+Any clique in the association graph therefore yields a consistent partial matching~@molecule @prove.
 
-This construction explains why some application graphs have many overlapping cliques.
-Several matches for the same object may be individually plausible.
-The association graph must retain the alternatives but exclude their simultaneous selection.
-The final clique may still require domain checks, e.g., stereochemical constraints on a molecule or connectedness of the matched fragment.
+This construction also explains why application graphs often contain numerous overlapping cliques of similar size.
+Because several alternative matches for the same atom or node may look locally plausible, the association graph retains all of them while omitting edges between mutually exclusive assignments.
+Even after finding a maximum clique, practitioners frequently run domain-specific post-checks, e.g., verifying stereochemical validity in molecules or connectedness of the matched subgraph.
 
-In geometric registration, a vertex can instead describe a candidate match between two point clouds.
-A common test compares distances between matched pairs.
-Measurement noise makes compatibility approximate, and a large set of compatible matches may support an incorrect alignment.
-Recent work on registration uses multiple maximal cliques to generate and assess hypotheses~@reg.
-This is one application where discarding every clique except a largest one may discard useful evidence.
+In 3D geometric registration, vertices similarly represent candidate point correspondences between two point clouds, and edges connect pairs whose pairwise Euclidean distances agree within a tolerance.
+Because sensor noise makes distance compatibility approximate, a large clique of consistent pairs can still support a physically wrong rigid alignment.
+Consequently, recent registration pipelines extract multiple maximal cliques to generate and score competing pose hypotheses~@reg, illustrating a real domain where returning only a single maximum clique discards essential information.
 
-== Variants that change the answer
+== Related Clique Objectives
 #figure(table(columns:(1.2fr,2.1fr,2.3fr),align:left,
  top, [Task], [Question], [Consequence for evaluation], mid,
- [Maximum weight], [Which clique maximizes the sum of vertex weights?], [A smaller set can win. Record the weights and whether the empty set is allowed.],
- [Edge weights], [Which complete subgraph has the largest total edge value?], [The contribution of a vertex depends on the other selected vertices.],
- [Maximal enumeration], [Which cliques have no extension?], [Count distinct outputs and measure delay and memory.],
- [Quasi-clique], [Which sets satisfy a relaxed density or degree constraint?], [State the exact relaxation and threshold. Definitions differ.],
- [Planted recovery], [Can we recover a particular hidden set?], [An equally large alternative may fail the recovery criterion.],
- bot),caption:[Related objectives. Each row changes what counts as a correct output~@bomze @wu @planted @review.]) <variants>
-@variants also explains how to use weighted solvers in an unweighted study.
-Assigning every vertex weight one makes the two objectives agree, but removes variation in the weights that a weighted solver may exploit.
-Conversely, an unweighted benchmark tells us little about choices among cliques of the same size but quite different values.
+ [Maximum weight], [Which clique maximizes the sum of vertex weights?], [A smaller clique can win; benchmarks must record weights and whether the empty set is permitted.],
+ [Edge weights], [Which complete subgraph maximizes total edge weight?], [A vertex's contribution depends on which other vertices are already selected.],
+ [Maximal enumeration], [Which cliques cannot be extended?], [Evaluations must count distinct outputs and measure enumeration delay and memory.],
+ [Quasi-clique], [Which vertex sets satisfy a relaxed density or degree threshold?], [Reports must state the exact relaxation formula and threshold, as definitions vary across papers.],
+ [Planted recovery], [Can a solver recover a specific hidden clique?], [An equally large alternative clique satisfies optimization but fails the recovery criterion.],
+ bot),caption:[Related clique objectives and how each alters evaluation criteria~@bomze @wu @planted @review.]) <variants>
 
-#pg
-= Graph classes that admit exact answers <classes>
-Can we recognize the kind of graph we have before choosing an algorithm?
-For some graph classes, the recognition step itself supplies much of the evidence needed to solve the instance.
-For others we can only estimate how a given solver will perform.
-The distinction matters when we interpret the experiments in @select.
+@variants summarizes five closely related objectives that frequently appear alongside unweighted MCP.
+This taxonomy also clarifies what happens when we evaluate a weighted solver (e.g., #tl("FastWClq")) on an unweighted benchmark: assigning weight one to every vertex aligns the objective with unweighted MCP, but it removes the weight variation that weighted reduction rules are designed to exploit.
+Conversely, strong results on unweighted graphs tell us very little about how a solver chooses among equal-sized cliques with widely different vertex weights.
 
-== Interval and chordal graphs
-Suppose the objects are closed time intervals and compatibility means overlap.
-For any pairwise intersecting family, the largest left endpoint is at most the smallest right endpoint.
-Otherwise the two intervals defining those endpoints would be disjoint.
-Thus the largest clique is the largest number of intervals covering any one time.
-An application that already has the endpoints can express the answer as a time and the intervals containing it.
+= Tractable Graph Classes <classes>
+Before running a general-purpose exponential-time solver, it is natural to ask whether the input belongs to a structured graph class where MCP is polynomial-time solvable.
+For several well-known graph classes, recognizing the class itself produces the certificate needed to solve MCP directly.
+For general graphs, by contrast, we can at best estimate empirically which solver will perform well under a given time limit, a distinction we test directly in @select.
 
-A *chordal* graph has no induced cycle of length four or more.
-These graphs include interval graphs and admit a perfect elimination ordering.
-In this ordering, the later neighbors of each vertex form a clique.
-Tarjan and Yannakakis~@chordal give a linear-time recognition algorithm.
-The order provides a short explanation of the optimum, since every clique has a first vertex and the other members must be among its later neighbors.
+== Interval and Chordal Graphs
+Consider a scheduling problem where each vertex is a closed time interval and two intervals share an edge whenever they overlap.
+By Helly's property on the real line, for any pairwise overlapping set of intervals, the largest left endpoint is at most the smallest right endpoint (otherwise the two intervals defining those endpoints would be disjoint).
+Thus, the maximum clique size equals the maximum number of intervals covering a single point in time, and an application that already stores the interval endpoints can certify the optimum simply by returning that timestamp and the intervals containing it.
 
-In @example, consider the order $1,2,3,4,5,6,7$.
-The later neighbors of vertex 1 are the mutually adjacent vertices 2, 3, and 4.
-Those of vertex 4 consist of vertex 5 alone.
-At no point are there more than three later neighbors.
-The order thus gives another certificate of the four-vertex optimum.
+More generally, a graph is *chordal* if it contains no induced cycle of length four or greater.
+Chordal graphs strictly generalize interval graphs and are characterized by admitting a *perfect elimination ordering* (PEO), i.e., a vertex ordering in which the later neighbors of every vertex form a clique.
+Tarjan and Yannakakis~@chordal gave a linear-time algorithm to recognize chordal graphs and construct a PEO.
+Intuitively, a PEO acts as a compact optimality certificate: every clique has a first vertex in the ordering, so all other members of that clique must appear among its later neighbors.
+In @example, e.g., the ordering $1, 2, 3, 4, 5, 6, 7$ is a PEO: vertex 1's later neighbors (2, 3, and 4) form a clique, vertex 4 has only later neighbor 5, and no vertex has more than three later neighbors, which directly certifies $omega(G) = 4$.
 
-== Perfect graphs
-A graph is *perfect* if every induced subgraph has equal clique number and chromatic number.
-Equality on the original graph alone is insufficient.
-For example, the disjoint union of a triangle and a five-cycle has clique number and chromatic number three, yet the five-cycle violates equality.
+== Perfect Graphs
+A graph is *perfect* if every induced subgraph $H$ satisfies $omega(H) = chi(H)$.
+Requiring equality only on the full graph is not enough, e.g., the disjoint union of a triangle and a five-cycle has $omega = chi = 3$, yet its induced five-cycle violates the condition.
+The Strong Perfect Graph Theorem characterizes perfect graphs by the absence of induced odd cycles of length at least five and their complements~@spgt.
+Although polynomial-time algorithms exist both for recognizing perfect graphs~@berge and for computing $omega(G)$ on them via the ellipsoid method~@gls, practical solver pipelines must still weigh recognition cost against how rarely arbitrary real-world inputs satisfy exact perfection.
 
-The strong perfect graph theorem characterizes perfect graphs by the absence of induced odd cycles of length at least five and their complements~@spgt.
-There are polynomial-time algorithms for recognition~@berge and maximum clique on perfect graphs~@gls.
-The latter result uses the ellipsoid method.
-These results establish tractability.
-The cost of recognition still matters if, e.g., a test rarely succeeds on the intended inputs.
+#note[*Recognition versus empirical prediction.*
+Verifying a perfect elimination ordering is a deterministic mathematical statement about the input graph.
+In contrast, predicting that #tl("NuMVC") will outperform #fox on a 1,000-vertex graph is an empirical claim about specific implementations, random seeds, and a deadline.
+Any study of solver prediction must therefore report both the cost of computing graph features and the penalty incurred when the prediction is wrong.]
 
-#note[*Recognition and prediction.*
-Checking an elimination order is a statement about the input graph.
-Predicting that NuMVC will beat #fox on a graph with 1,000 vertices is a statement about implementations, seeds, and a deadline.
-An experiment on prediction must include the cases where the preference is wrong and account for the cost of obtaining the features.]
+= Exact Search and Bounding <exact>
+An exact MCP solver maintains a best feasible clique (the *incumbent*) of size $L$ and systematically rules out every candidate subset that could exceed $L$.
+In branch-and-bound search, each search-tree node stores a partial clique $C$ together with a candidate set $P$ of vertices that are adjacent to every vertex in $C$.
+Any valid upper bound $u(P)$ on the clique number of the induced subgraph $G[P]$ caps the best clique reachable from that node at $abs(C) + u(P)$, allowing the solver to prune the entire subtree whenever $abs(C) + u(P) <= L$~@carr @ost @prosser.
 
-#pg
-= Exact search and the cost of a bound <exact>
-An exact solver maintains a feasible incumbent of size $L$ and accounts for every alternative that might improve it.
-In branch and bound, a node represents a partial clique $C$ and a set $P$ of possible extensions.
-Each member of $P$ is adjacent to every member of $C$.
-An upper bound $u(P)$ on the number of mutually compatible extensions limits the node to $abs(C) + u(P)$ vertices~@carr @ost @prosser.
+== Coloring-Based Upper Bounds
+To see how coloring tightens pruning, we consider a search node in @example that already contains $C = {5}$, leaving candidate set $P = {4, 6, 7}$.
+The trivial cardinality bound $u(P) = abs(P) = 3$ allows a clique of size $1 + 3 = 4$, which cannot be pruned against an incumbent of size three.
+However, vertices 4 and 6 are nonadjacent and can share a color, while vertex 7 takes a second color, giving a proper two-coloring of $G[P]$ and tightening the node bound to $1 + 2 = 3$.
+If the solver already holds a clique of size three and only needs a single optimum, this node is pruned immediately; if the task instead requires enumerating all cliques of size three, equality with the bound means the node must still be explored.
 
-== What coloring contributes
-Consider the node that already contains vertex 5 in @example.
-The possible extensions are 4, 6, and 7.
-Counting candidates gives an upper bound of four on the completed clique.
-Vertices 4 and 6 can share a color, and vertex 7 can use a second color.
-At most two candidates can therefore extend the partial clique, giving a bound of three.
-If the solver already has the triangle, this node cannot improve the incumbent.
-If the task requires every clique of size three, equality with the bound still matters.
+This simple pruning idea drives several generations of exact solvers.
+Carraghan and Pardalos~@carr demonstrated that straightforward branch-and-bound with inexpensive degree-based bounds can be surprisingly competitive, while Östergård~@ost reused optimal values of previously solved subgraphs to prune earlier.
+Tomita and colleagues~@tomita @mcs then coupled vertex ordering tightly with greedy sequential coloring in #tl("MCQ") and #tl("MCS"), with #tl("MCS") adding *color repair* (recoloring vertices on the fly to avoid opening a new color class).
+Importantly, the coloring only needs to be proper: insisting on a minimum coloring at every search node would embed an NP-hard subproblem inside every branch.
 
-This example illustrates a design choice behind several generations of exact algorithms.
-Carraghan and Pardalos~@carr showed that a simple search with inexpensive bounds can be competitive.
-Östergård~@ost used information about previously solved subgraphs.
-The MCQ and MCS algorithms of Tomita and colleagues~@tomita @mcs connect vertex order to greedy coloring, with MCS also using color repair.
-The coloring need only be proper.
-Insisting on an optimal coloring at each node would introduce a second difficult optimization problem.
-
-#paragraph[Representation][
-A bit-parallel algorithm represents a vertex set by machine words.
-Word operations can compute common neighborhoods and manipulate color classes in batches~@bb.
-The benefit depends on the width of the sets that the program scans and the cost of constructing them.
-A dense matrix of adjacency bits uses roughly $n^2/8$ bytes.
-For 4,000 vertices this is about 2 MB, whereas for a million vertices it is about 125 GB before auxiliary data.
+#paragraph[Bit-parallel representation][
+Modern dense-graph exact solvers represent vertex sets as arrays of machine words, allowing bitwise `AND` and `popcount` instructions to compute common neighborhoods and build color classes in parallel across 64 vertices at a time~@bb.
+The payoff depends on how densely packed the candidate sets are relative to the cost of building the bitmatrix.
+A dense adjacency bitmatrix requires roughly $n^2 / 8$ bytes: for 4,000 vertices this is only about 2 MB (easily fitting in CPU cache), whereas for one million vertices it balloons to roughly 125 GB before auxiliary structures, making dense bitmatrices impractical on large sparse networks.
 ]
 
-== Why fewer nodes need not mean less time
-An expensive bound can remove a large fraction of the search tree while increasing elapsed time.
-For example, reducing a million nodes to 300,000 loses time if the average cost per node increases fivefold and all other costs stay fixed.
-Conversely, a stronger bound at the root can discharge an instance without branching.
+== Bound Strength versus Node Cost
+We emphasize that reducing the number of search-tree nodes does not automatically reduce wall-clock time.
+For example, tightening a bound to cut a search tree from one million nodes down to 300,000 still loses overall runtime if the average work per node increases fivefold while other costs remain fixed.
+Conversely, a stronger bound at the root can occasionally prove optimality immediately without branching at all.
 
-Prosser's computational study~@prosser explains how ordering, implementation, and the machine used for timing can complicate comparisons among closely related algorithms.
-A useful experiment records the initial incumbent, time to the final witness, total proof time, and number of nodes, together with the counting convention.
-A fast first solution and a long proof can occur in the same run.
+As Prosser's computational study~@prosser highlights, subtle differences in initial vertex ordering, low-level implementation, and hardware make head-to-head comparisons among closely related branch-and-bound solvers delicate.
+A thorough exact-solver evaluation should therefore report four quantities together: (i) the initial heuristic incumbent, (ii) the time to locate the final optimal witness, (iii) the total time to finish the optimality proof, and (iv) the node count (with its counting convention stated explicitly), since a fast witness and a slow proof routinely occur in the same run.
 
-#note[*What the bound establishes.* To certify a single optimum, it suffices to rule out every strictly larger solution.
-A solver that stops early can still report a valid interval if its upper bound accounts for all unexplored branches.]
+#note[*What an interrupted exact bound certifies.*
+Certifying a single optimum only requires ruling out every strictly larger clique.
+Even when an exact solver times out before finishing, it can still return a valid interval $[L, U]$ as long as its reported upper bound $U$ accounts for all unexplored branches.]
 
-#pg
-= Mathematical programming, logic, and certificates <logic>
-For each vertex $v$, let $x_v$ indicate whether the solution selects it.
-The following integer program states the unweighted objective directly~@pardalos @bomze.
+= Mathematical Programming, Logic, and Certificates <logic>
+Beyond pure combinatorial branch-and-bound, MCP admits natural encodings in integer programming, Boolean satisfiability, and continuous optimization.
+Introducing a binary variable $x_v in {0, 1}$ to indicate whether vertex $v$ is selected yields the standard *edge formulation*~@pardalos @bomze:
 $ max sum_(v in V) x_v quad "subject to" quad x_u + x_v <= 1 quad
-  ("each nonedge" {u,v}), quad x_v in {0,1}. $
-Each nonedge forbids a pair.
-The linear relaxation can be weak, e.g., on an edgeless graph, assigning every variable one half satisfies every pair constraint even though the optimum is one.
-The valid inequality $sum_(v in S) x_v <= 1$ for any independent set $S$ captures a stronger restriction.
-Partitioning vertices into such sets recovers the coloring argument of @exact.
+  ("for each nonedge" {u,v}), quad x_v in {0,1}. $
+Because each constraint forbids only a single nonadjacent pair, its linear programming (LP) relaxation is notoriously weak, e.g., on an edgeless $n$-vertex graph, setting $x_v = 1/2$ for every vertex satisfies all pairwise constraints and yields an LP bound of $n/2$ even though $omega(G) = 1$.
+Replacing pairwise nonedge inequalities with *independent-set inequalities* $sum_(v in S) x_v <= 1$ strengthens the relaxation substantially, and partitioning $V$ into independent sets recovers the exact coloring upper bound of @exact.
 
-== Logical encodings and specialized solvers
-A Boolean encoding has a clause $not x_u or not x_v$ for each nonedge.
-A cardinality constraint asks whether at least $k$ variables can be true.
-A satisfying assignment exhibits a clique.
-An independently checked unsatisfiability proof at $k=L+1$ supplies the other half of an optimality certificate when a witness of size $L$ is available.
+== Logical Encodings and Specialized Solvers
+In Boolean satisfiability (SAT), each nonedge ${u, v}$ becomes a binary clause $not x_u or not x_v$, paired with a cardinality constraint enforcing that at least $k$ variables are true.
+A satisfying assignment directly exhibits a $k$-clique, whereas an independently verified unsatisfiability proof at $k = L + 1$ completes a machine-checkable optimality certificate when paired with a witness of size $L$.
+Maximum satisfiability (MaxSAT) expresses the optimization objective directly by treating nonedge clauses as hard constraints and assigning unit weight to each soft positive clause $x_v$.
 
-Maximum satisfiability (MaxSAT) also expresses the optimization problem directly.
-Keep the nonedge clauses mandatory and reward each satisfied positive unit clause $x_v$.
-Specialized solvers can use logical reasoning inside a combinatorial search.
-Li and Quan~@bli showed how conflicts between groups of choices can strengthen bounds.
-Li, Jiang, and Manyà~@order studied branching and mixed ordering in MoMC.
-CliSAT combines coloring and partial MaxSAT with filtering based on constraint propagation~@clisat.
-CliColCom alternates reasoning about colorings and cliques, exploiting improvements to either bound~@colorcli.
+Rather than handing the entire graph to a generic SAT or MILP solver, state-of-the-art dense-graph solvers embed lightweight logical reasoning directly inside combinatorial branch-and-bound.
+Li and Quan~@bli showed that detecting unsatisfiable subsets of color classes via unit propagation (MaxSAT reasoning) significantly tightens per-node upper bounds.
+Building on this line of work, Li, Jiang, and Manyà~@order studied incremental MaxSAT reasoning and mixed branching orders in #tl("MoMC"), #tl("CliSAT") combines greedy coloring, partial MaxSAT bounding, and constraint-propagation filtering~@clisat, and #tl("CliColCom") alternates between clique and coloring bounds so that improvements in either tighten the other~@colorcli.
 
-== Continuous bounds and what a reader can check
-Motzkin and Straus~@motzkin relate maximum clique to continuous optimization on the simplex.
-For a nonempty graph and unordered edges, their identity is
+== Continuous Bounds and Checkability
+Motzkin and Straus~@motzkin connected MCP to continuous quadratic optimization over the standard simplex.
+For any nonempty graph with unordered edges,
 $ max_(x >= 0, sum_i x_i = 1) sum_({i,j} in E) x_i x_j = (1 - 1/omega(G))/2. $
-For example, uniform weight on the four-clique of @example gives $6/16$.
-A local optimum of the continuous objective alone cannot certify that no better point exists.
-The Lovász theta number gives a different tool, with $omega(G) <= theta(overline(G)) <= chi(G)$~@lovasz.
-A numerical estimate close to an integer needs a justified rounding or certificate argument before it can exclude that integer.
+On the four-clique in @example, e.g., placing uniform weight $1/4$ on vertices 1–4 attains the maximum value $6/16 = 3/8$.
+However, a local optimum of this continuous objective cannot certify global optimality on its own.
+The *Lovász theta number* provides a stronger semidefinite relaxation sandwiched between the clique and chromatic numbers, $omega(G) <= theta(overline(G)) <= chi(G)$~@lovasz, though numerical semidefinite solvers require a rigorous rounding or dual-certificate argument before a floating-point value close to an integer can validly exclude that integer.
 
 #paragraph[Proof logging][
-A reader can check a matching coloring directly.
-When the chromatic number exceeds the clique number, a more general proof may be necessary.
-Gocht et al.~@prove describe pseudo-Boolean certificates for clique algorithms.
-Their work separates the correctness of the search program from the smaller task of checking its evidence.
-A benchmark archive should retain the witness, proof, input identity, and checker version together.
+When $omega(G) = chi(G)$, a single proper coloring suffices as a compact, easily checked optimality certificate.
+When $chi(G) > omega(G)$, however, no coloring can certify optimality, and a richer proof format is required.
+Gocht et al.~@prove introduced pseudo-Boolean proof logging for maximum clique solvers, separating the complex task of searching for an optimum from the much simpler, trusted task of verifying the proof.
+Whenever proof logging is used, benchmark archives should preserve the witness, proof file, input graph digest, and checker version together so third parties can re-verify the claim independently.
 ]
 
-#pg
-= Sparse graphs, dense subproblems, and parallelism <sparse>
-A million-vertex network can be easier than a dense graph with a thousand vertices.
-The key question is how much of the input can still contain a better solution after the first clique has been found.
-Large sparse graphs often have a small region where most of the difficult choices remain~@pmc @lsp @chang @wal.
+= Sparse Graphs and Parallel Exact Search <sparse>
+Graph size alone is a poor predictor of difficulty: a sparse real-world network with one million vertices is often solved orders of magnitude faster than a dense random graph with 1,000 vertices.
+The decisive factor is how much of the graph remains capable of containing a larger clique once a strong initial clique is found.
+On real-world sparse networks (e.g., social, web, and collaboration graphs), structural reductions typically collapse the graph down to a tiny dense core where almost all difficult search choices reside~@pmc @lsp @chang @wal.
 
-== Degeneracy and the gap to the incumbent
-The *degeneracy* $d$ of a graph is the largest minimum degree among its nonempty subgraphs.
-A clique of size $q$ induces a subgraph of minimum degree $q-1$, so $omega(G) <= d+1$.
-A $k$-core is the maximal induced subgraph with minimum degree at least $k$.
-Every clique of size at least $k+1$ survives in that core.
-Consequently, a feasible clique of size $d+1$ settles the optimum at once.
+== Degeneracy and the Gap to the Incumbent
+The *degeneracy* $d$ of a graph is the largest minimum degree among all of its nonempty induced subgraphs.
+Because any $q$-clique has minimum degree $q - 1$, degeneracy immediately yields the upper bound $omega(G) <= d + 1$.
+Relatedly, the *$k$-core* is the maximal induced subgraph with minimum degree at least $k$, and every clique of size at least $k + 1$ must lie completely inside it.
+In particular, if a fast heuristic finds a clique of size $d + 1$, optimality is settled immediately without any branching.
 
-Walteros and Buchanan~@wal explain why the gap $(d+1)-omega(G)$ can be small on real networks.
-An experiment can measure the related quantity $(d+1)-L$ when only an incumbent is available.
-A large value can mean either that the initial solution is weak or that the degree bound is loose.
-Reporting both endpoints makes the ambiguity visible.
+Walteros and Buchanan~@wal explain why the gap $(d + 1) - omega(G)$ is frequently tiny (often zero or one) on large real-world networks.
+When only a heuristic incumbent $L$ is known, measuring $(d + 1) - L$ gives a practical diagnostic: a large gap indicates either that the heuristic found a weak clique or that the degeneracy bound is loose, and reporting both $L$ and $d + 1$ keeps that distinction transparent.
 
-Rossi et al.'s parallel maximum clique work~@pmc and subsequent sparse solvers~@lsp illustrate the importance of graph representation and reductions.
-Chang~@chang distinguishes the exact MC-BRB procedure from the heuristic MC-EGO.
-MC-BRB solves smaller dense subproblems within a globally sparse graph.
-The distinction matters when comparing solver names from the same codebase.
-Recent studies examine network decomposition~@recent and multicore execution in HP-MC~@hpmc.
+Several specialized sparse-graph solvers exploit this structure.
+Rossi et al.'s parallel maximum clique framework (#tl("PMC"))~@pmc and subsequent sparse solvers~@lsp combine compressed sparse representations with aggressive $k$-core pruning.
+Chang~@chang separates the exact #tl("MC-BRB") algorithm (which uses branch-and-reduce-and-bound on small dense subproblems extracted from a sparse graph) from the heuristic #tl("MC-EGO") procedure, a distinction worth tracking because both live in the same codebase.
+More recent studies extend these ideas via network decomposition~@recent and high-throughput multicore execution in #tl("HP-MC")~@hpmc.
 
-== Parallel search changes the work
-Two processors exploring different branches may discover a strong incumbent earlier than a serial run.
-Other workers can then discard branches that the serial program would have explored.
-The reverse can also happen when scheduling delays a useful discovery.
-McCreesh and Prosser~@shape relate this behavior to the shape of the search tree.
-Parallel bounded search gives another way to organize exact work around candidate solution sizes~@par.
+== Parallel Search Dynamics
+Running exact branch-and-bound across multiple cores does not merely divide a fixed workload by the number of threads.
+When parallel workers explore different subtrees concurrently, one worker may discover a strong incumbent far earlier than a sequential depth-first search, letting other workers prune branches that a serial run would have expanded (producing superlinear speedup).
+Conversely, unfavorable scheduling can delay a key incumbent and cause workers to waste effort on prunable branches.
+McCreesh and Prosser~@shape analyze how search-tree shape governs these parallel speedups, while parallel bounded search offers an alternative strategy that coordinates exact work around target clique sizes~@par.
 
-Bradley and Burtscher report that HP-MC scaled through 32 physical cores on their machine.
-Their thread-scaling study gives a geometric-mean speedup of 5.71 over all inputs and 17.31 on the largest graphs~@hpmc.
-These are within-program scaling numbers.
-A comparison with another solver has a different denominator, even if both studies use the same graphs.
+In their multicore evaluation, Bradley and Burtscher report that #tl("HP-MC") scaled across 32 physical cores, achieving a geometric-mean speedup of 5.71x across all tested inputs and 17.31x on the largest graphs~@hpmc.
+We note that these figures measure *within-program* thread scaling rather than cross-solver speedups; comparing #tl("HP-MC") against another exact solver uses a different denominator even on the exact same graphs.
 
 #paragraph[Cost of changing representation][
-A graph with $m$ edges has $binom(n,2)-m$ nonedges.
-On a sparse input, explicitly constructing its complement can dominate the search.
-Exact independent-set methods~@mis and large-scale independent-set heuristics~@lamm are relevant alternatives when the available representation suits them.
-A valid comparison includes the cost of producing that representation or states that it was supplied in advance.
+An $n$-vertex graph with $m$ edges has $binom(n, 2) - m$ nonedges, so explicitly materializing the complement $overline(G)$ on a large sparse network can easily dominate total runtime and memory.
+When an input is already provided in sparse form, exact independent-set algorithms~@mis and large-scale independent-set heuristics~@lamm become natural alternatives if they match the available representation.
+Any fair benchmark comparison must either include the cost of graph conversion in the timed budget or state explicitly that the converted representation was supplied in advance.
 ]
 
-#pg
-= Heuristics and the search for a witness <heur>
-A clique returned at a deadline is a lower bound that an independent program can check.
-The central question for heuristic search is how frequently it finds a sufficiently large witness within the available time.
-Different methods choose different intermediate states and retain different information when a search stalls.
+= Heuristic Search for Feasible Cliques <heur>
+When exact search times out or an application only needs a strong feasible solution by a deadline, heuristic algorithms provide a practical alternative.
+Every clique returned by a heuristic is a verifiable lower bound on $omega(G)$ that any independent checker can validate in milliseconds.
+The central empirical question for heuristics is therefore how reliably they find a large witness within a fixed time budget, and how they escape local optima when simple greedy moves stall.
 
-== Feasible states and plateaus
-Greedy construction adds compatible vertices until no addition is possible.
-In @example, starting at vertex 6 can lead to the triangle.
-A search that only adds vertices cannot escape it.
-A swap replaces a clique member with an outside vertex while preserving size and feasibility.
-Even a swap can be impossible, e.g., the left side of @example contains no vertex adjacent to two members of the triangle.
-Escaping such a state requires allowing a loss, a more general change, or a restart.
+== Feasible States and Plateaus
+Simple greedy construction repeatedly adds a vertex adjacent to all current members until reaching a maximal clique.
+In @example, starting at vertex 6 can quickly trap greedy search in the three-vertex triangle ${5, 6, 7}$, where no single addition is feasible.
+A *swap* move (replacing one clique member with an outside vertex while preserving feasibility) can traverse a plateau of equal-sized cliques, yet even swaps can stall: in @example, no vertex on the left side is adjacent to two members of the triangle, so no single swap can leave ${5, 6, 7}$.
+Escaping such a plateau requires accepting a temporary size drop, applying a broader perturbation, or restarting from a fresh state.
 
-Tabu search records recent choices to discourage immediate reversal~@tabu.
-Reactive local search changes how it uses this memory in response to repeated configurations~@reactive.
-DLS-MC alternates growth and plateau moves and adjusts vertex penalties~@dls.
-Phased local search changes the preference used to choose among feasible moves~@pls.
-Breakout Local Search (BLS) combines local improvement with perturbations whose strength and direction depend on the search history~@bls.
-Grosso, Locatelli, and Pullan~@grosso examine how randomness, plateaus, penalties, and restarts interact.
-A fair comparison of such methods requires multiple runs because one lucky restart can dominate a best-of-run table.
+Local-search heuristics differ primarily in how they manage memory and perturbation when search stalls:
+- *Memory-guided search:* Tabu search records recent vertex additions and removals to discourage immediate cycling~@tabu, while reactive local search dynamically tunes tabu tenure in response to repeated configurations~@reactive.
+- *Penalty and phase schemes:* #tl("DLS-MC") alternates between clique expansion and plateau swaps while updating vertex penalties to diversify search~@dls, and phased local search (#tl("PLS")) cycles through different vertex-selection preferences across search phases~@pls.
+- *Perturbation-driven search:* Breakout Local Search (#tl("BLS")) combines steep local improvement with adaptive perturbations whose strength and direction depend on recent search history~@bls.
 
-== Infeasible states and repair
-A second family permits a temporary violation of the clique requirement.
-For a proposed set of vertices, the missing pairs are conflicts.
-The search can try to eliminate them while retaining the proposed size.
-A set with just one missing pair is still infeasible, even if it is larger than every verified solution.
-This is why a benchmark should preserve the last feasible witness separately from an algorithm's current state.
+Grosso, Locatelli, and Pullan~@grosso analyze how randomness, plateau moves, penalties, and restarts interact across these designs.
+Because a single lucky restart can skew a best-of-run table, evaluating stochastic local search reliably requires multiple independent trials per graph.
 
-Viewed through the complement, a conflict is an edge left uncovered by a tentative vertex cover.
-NuMVC uses a two-stage exchange and edge weighting with forgetting~@numvc.
-Its performance on clique inputs depends both on the search and on the graph that complementation presents to it.
-Weighted clique heuristics such as LSCC~@lscc and FastWClq~@fast address a different objective by default.
-The former uses local search and the latter interleaves construction with reduction.
-We use unit weights for FastWClq in @study.
+== Infeasible States and Repair
+A second family of heuristics temporarily relaxes the clique constraint and allows *conflicts*, i.e., missing edges inside a proposed vertex set.
+The search then attempts to eliminate conflicts while maintaining the candidate size.
+Crucially, a candidate set missing even a single edge is still infeasible regardless of its size, which is why every solver and benchmark harness should track the best *verified feasible* witness separately from the solver's working state.
 
-== Populations and shared memory
-Memetic algorithms combine population search with local improvement~@mem.
-Ant colony methods use collective information to influence later decisions~@ants.
+Viewed in the complement graph $overline(G)$, each clique conflict corresponds to an uncovered edge in a tentative vertex cover.
+#tl("NuMVC")~@numvc solves MCP via this complement reduction, combining two-stage vertex exchange with dynamic edge weighting and periodic weight forgetting.
+Consequently, its performance on clique benchmarks reflects both its vertex-cover search mechanics and the structure (and density) of the complement graph presented to it.
+Weighted clique heuristics (e.g., #tl("LSCC")~@lscc, which uses local search with configuration checking, and #tl("FastWClq")~@fast, which interleaves greedy construction with exact graph reduction) target maximum-weight cliques by default; in @study, we evaluate #tl("FastWClq") with uniform unit weights to measure how a modern weighted solver behaves on unweighted inputs.
 
-In AMC~@fox, a greedy clique supplies the first solution.
-Each ant starts on that clique with probability 0.9 and otherwise starts on a vertex drawn from the entire graph.
-As the ants move, the program reinforces some edges and reduces the pheromone levels on others.
+== Populations and Shared Memory
+Population-based heuristics maintain multiple candidate solutions simultaneously (e.g., memetic algorithms that hybridize evolutionary recombination with local search~@mem and ant colony optimization methods that guide probabilistic construction via shared pheromone trails~@ants).
+In the #tl("AMC") implementation~@fox, a greedy clique provides the initial solution, and each ant starts on that clique with probability 0.9 or on a random vertex from the full graph otherwise; as ants construct cliques, #tl("AMC") reinforces pheromone on productive edges while evaporating pheromone on others.
+The original shared-memory #tl("AMC") study by Bui, Nguyen, and Rizzo~@amc evaluated solution quality and parallel speedup under a fixed number of algorithm stages rather than a strict wall-clock cutoff.
+Because our one-second deadline in @study changes that evaluation protocol, we also report unmodified full-stage #tl("AMC") runs on a subset of the original `brock` graphs to isolate the effect of the time limit.
 
-The original shared-memory study by Bui, Nguyen, and Rizzo~@amc measured solution quality and parallel speedup under a specified amount of work.
-Our deadline experiment changes that protocol.
-We therefore also report complete runs on a subset of the original graphs in @study.
+= Machine Learning, Algorithm Selection, and Alternative Models <learn>
+Machine learning has entered maximum clique research in three distinct roles: (i) ranking or scoring vertices to guide search, (ii) selecting which solver to invoke for a given graph, and (iii) directly generating candidate cliques.
+Each role demands different evaluation evidence.
+For example, a learned vertex ranking that meaningfully accelerates exact branch-and-bound may have almost no effect on a heuristic solver's final solution quality after a long local-search run.
 
-#pg
-= Learning, selection, and alternative computing models <learn>
-Machine learning appears in maximum clique research in at least three roles.
-A model can rank vertices within a graph, select a solver for the graph, or return a candidate solution.
-The evidence needed to evaluate each role differs.
-A good ranking can shorten a complete search while having little effect on the quality of a heuristic after a long run.
+== Learned Vertex Rankings
+Much of the theoretical ML literature studies the *planted-clique* model, where a hidden $k$-clique is inserted into a random graph and the task is to recover that exact planted subset~@planted.
+Whenever a graph contains an equally large alternative clique, recovery diverges from ordinary MCP optimization, and a supervised training loss that rewards only the planted label can unfairly penalize equally optimal solutions.
 
-== What has the model learned?
-The planted-clique model starts with a random graph and makes a designated subset complete.
-Recovery asks for that particular subset~@planted.
-A graph with an equally large alternative clique separates the recovery task from ordinary optimization.
-It also shows why a training label that identifies one preferred answer can penalize another equally good solution.
-
-Shoham et al.~@gnn26 report that graph neural networks learned degree-based rankings in their planted-clique experiments.
-A simple degree ranking is consequently an important baseline for interpreting a learned ranking.
-On instances constructed to conceal a clique among less conspicuous vertices, the same preference can be misleading.
-A learned ordering can retain exactness when the underlying solver still accounts for every branch.
-Discarding alternatives solely because of a prediction requires a separate correctness argument.
+Shoham et al.~@gnn26 found that graph neural networks trained on planted-clique instances largely learned degree-based vertex rankings.
+A simple degree ordering is therefore an essential baseline whenever we evaluate a learned vertex scorer, especially because adversarial constructions (e.g., `brock` graphs) deliberately conceal the maximum clique among lower-degree vertices.
+From a soundness perspective, a learned ordering preserves exactness as long as the host branch-and-bound solver still explores or validly prunes every branch; dropping candidate vertices purely on a model's prediction, in contrast, turns an exact solver into a heuristic and requires a separate correctness argument.
 
 #figure(table(columns:(1.28fr,1.65fr,2.4fr),align:left,
  top,[Study],[Prediction task],[Reported evidence],mid,
- [Sharman and Hassini~@isa],[Predict performance across five methods using 35 features.],[88% first-choice accuracy on 34 test instances with a composite score for time and quality.],
- [Li, Wang, and Xiao~@dual],[Choose among four exact solvers using local and global graph information.],[90.43% test accuracy in their study. The solver set and evaluation protocol differ from the first row.],
- [Our comparison (@select)],[Choose between two heuristics using one feature threshold.],[On 93 additional graphs the rule gained five vertices in total. Fresh seeds erased the gain on the original disagreements.],
- bot),caption:[Three ways of evaluating selection. The first two results come from preprints and measure different quantities.]) <selectors>
-@selectors illustrates a limitation of accuracy alone.
-If two solvers usually tie, a system can often select a best solver and still lose to a fixed baseline on the few expensive mistakes.
-The feature cost, time limit, tie policy, family split, and loss on the chosen objective must accompany the accuracy.
+ [Sharman and Hassini~@isa],[Predict performance across five solvers using 35 graph features.],[88% first-choice accuracy on 34 test instances under a composite time-and-quality score.],
+ [Li, Wang, and Xiao~@dual],[Select among four exact solvers using local and global graph features.],[90.43% test accuracy in their study (different solver set and evaluation protocol from row 1).],
+ [Our comparison (@select)],[Choose between #fox and #tl("NuMVC") via a single vertex-count threshold.],[Gained five vertices total across 93 held-out graphs; fresh seeds erased the gain on the 12 original disagreements.],
+ bot),caption:[Three evaluations of solver selection for MCP. The first two entries come from preprints with distinct solver pools and metrics; the third summarizes our controlled holdout study in @select.]) <selectors>
 
-== Annealing and quantum formulations
-Lucas~@ising describes encodings of combinatorial problems as Ising objectives.
-For clique, a binary selection earns a reward for selected vertices and pays a penalty for incompatible pairs.
-Encoding, embedding onto available hardware, sampling, decoding, and feasibility checks can all affect the result~@review.
-An energy value alone does not establish the size of a feasible clique.
-A defensible comparison reports end-to-end time, repeated-sample success, and the best independently checked solution against classical baselines on exactly the same inputs.
+We highlight in @selectors why classification accuracy alone is an incomplete metric for solver selection.
+When two candidate solvers tie on most inputs, a selector can achieve high accuracy while still losing to a fixed single-solver baseline if its few mistakes occur on high-margin instances.
+Credible algorithm-selection studies should therefore report feature-extraction time, time limits, tie-handling rules, family-level train/test splits, and total objective loss alongside raw accuracy.
 
-#pg
-= Benchmark families and graph identity <bench>
-What does a test on “DIMACS” include?
-The CliSAT study uses 86 DIMACS instances~@clisat.
-Our #np snapshot combines 66 binary DIMACS graphs, 14 additional graphs after removing repeats from 37 COLOR entries, and 41 BHOSLIB graphs~@npbench @dimacs @color @bhos.
-The 121 distinct inputs range from 28 to 4,000 vertices.
-The choice of collection alone can change the apparent success rate of a solver.
+== Annealing and Quantum Formulations
+Lucas~@ising showed how to encode MCP and other NP-hard problems as Ising Hamiltonians (or QUBO objectives), where selected vertices earn a linear reward and incompatible nonedge pairs incur a large penalty.
+In practice, end-to-end performance on quantum or quantum-inspired hardware depends on encoding overhead, minor embedding onto physical qubit topologies, sampling noise, post-processing, and feasibility verification~@review.
+Crucially, reporting a raw Ising energy does not prove the existence of a valid clique of a given size.
+A defensible comparison against classical solvers must report total end-to-end wall-clock time, repeated-sample hit rates, and the size of the largest independently verified clique on the exact same benchmark graphs.
+
+= Benchmark Families and Graph Identity <bench>
+Statements like "we evaluate on DIMACS" are ambiguous unless the exact instance list is specified.
+For example, the #tl("CliSAT") study evaluates 86 DIMACS instances~@clisat, whereas our frozen #np snapshot combines 66 binary DIMACS graphs, 14 additional unique graphs extracted after deduplicating 37 COLOR entries, and 41 BHOSLIB graphs~@npbench @dimacs @color @bhos.
+These 121 distinct graphs span 28 to 4,000 vertices, and simply changing which subset of instances is included can shift a solver's reported hit rate substantially.
 
 #figure(table(columns:(1.3fr,1.8fr,2.5fr),align:left,
  top,[Examples],[Construction or origin],[What a comparison can reveal],mid,
- [`C`, `DSJC`, `sanr`],[Random graph families at selected sizes and densities.],[The cost of increasing size or density within a generator. A few fixed draws give little information about the tails.],
- [`brock`, `gen`],[Graphs with embedded cliques. The Brockington–Culberson construction conceals the clique.],[Whether a preference for conspicuous high-degree vertices survives a change in how the solution is embedded.],
- [`p_hat`],[Random graphs with a wider spread of vertex degrees.],[How performance changes when a single density statistic masks substantial degree variation.],
- [`hamming`, `johnson`, `MANN_a`, `keller`],[Codes, set systems, design problems, and cube tilings.],[How search behaves on highly structured inputs, including graphs with many equivalent choices.],
- [`frb`],[Forced satisfiable instances from Model RB, translated to graphs~@xx @bhos.],[Whether the solver finds a full assignment when the optimum is known by construction.],
- [Network repositories~@pmc @chang],[Large social, web, and other sparse networks.],[Preprocessing time, memory, and the size of the residual search. Our 121 graphs omit this regime.],
- bot),caption:[Examples of graph origins and evaluation questions. We use names as convenient groups and check the construction separately.]) <families>
-@families also illustrates why a train/test split by filename can be misleading.
-Five realizations of a generator at one parameter setting may differ by millions of edges yet share the same size, target, and useful solver preference.
-For a claim about a new domain, it matters whether the entire generator was unseen.
+ [`C`, `DSJC`, `sanr`],[Random graph families at chosen sizes and densities.],[How runtime or quality scales with size and density within a generator; a few fixed draws say little about tail behavior.],
+ [`brock`, `gen`],[Graphs with embedded cliques; Brockington–Culberson graphs explicitly disguise the clique.],[Whether a heuristic that favors conspicuous high-degree vertices survives hidden clique embeddings.],
+ [`p_hat`],[Random graphs engineered to have a wide spread of vertex degrees.],[How solvers behave when average density hides large degree variance.],
+ [`hamming`, `johnson`, `MANN_a`, `keller`],[Coding theory, set systems, combinatorial designs, and cube tilings.],[How search handles high symmetry and many equivalent optimal choices.],
+ [`frb`],[Forced-satisfiable Model RB constraint instances translated into graphs~@xx @bhos.],[Whether a solver can recover a full satisfying assignment when $omega(G)$ is known by construction.],
+ [Network repositories~@pmc @chang],[Large social, web, and collaboration sparse networks.],[Preprocessing overhead, memory footprint, and residual core size (omitted from our 121-graph dense suite).],
+ bot),caption:[Major maximum clique benchmark families, their origins, and the solver behaviors they stress. We group instances by filename prefix for reporting while verifying underlying constructions separately.]) <families>
 
-== Which file did the solver read?
-ASCII DIMACS files commonly give a problem line with vertex and edge counts followed by endpoint pairs.
-A binary `.clq.b` file needs decoding.
-We record the vertex numbering, compare the declared and distinct edge counts, and check that the simple graph has no loops.
-A digest of a normalized labeled graph can identify repeats across encodings.
-It does not identify every isomorphic copy under a relabeling.
+@families also explains why naive filename-level train/test splits can overstate generalization in machine learning studies.
+Five random instances drawn from the same generator at identical parameters may differ by millions of edges yet share the same vertex count, target clique size, and optimal solver choice.
+Testing whether a learned model transfers to a genuinely new domain requires holding out entire graph families rather than individual filenames.
 
-An independent-set file and its clique counterpart may have very different sizes.
-Their edge counts must sum to the number of unordered vertex pairs.
-@records illustrates the stronger check that each pair appears in exactly one file.
+#paragraph[File formats and graph verification][
+ASCII DIMACS graph files begin with a problem header declaring vertex and edge counts, followed by `e u v` endpoint lines, whereas binary `.clq.b` files require dedicated bit-stream decoding.
+In our benchmark pipeline, we verify every parsed graph by recording its vertex numbering, comparing declared against distinct undirected edges, and rejecting self-loops.
+Hashing a canonicalized labeled edge list reliably catches duplicate graphs across different file encodings (as occurred when merging DIMACS and COLOR), though it does not detect isomorphic copies under arbitrary vertex relabeling.
+]
 
-#pg
-= Challenges, competitions, and scoring <challenge>
-The second DIMACS Implementation Challenge helped establish a common experimental practice for clique, coloring, and satisfiability~@dchallenge @dimacs.
-The activity ran from 1992 to the 1993 workshop at Rutgers, with a volume published in 1996.
-Test programs and machine information allowed researchers to estimate performance differences across computers.
-Those estimates remain a source of uncertainty.
-Prosser~@prosser shows how scaling times by a reference program can give misleading comparisons, even for closely related clique implementations.
+When we evaluate complement-based solvers (e.g., #tl("NuMVC")), an independent-set file and its clique counterpart can differ dramatically in file size, yet their edge counts must always sum to $binom(n, 2)$.
+In @records, we perform the stronger pair-by-pair check confirming that every unordered vertex pair appears in exactly one of the two graph files.
+
+= Challenges, Competitions, and Scoring <challenge>
+Shared experimental practices in MCP owe much to the Second DIMACS Implementation Challenge (1992–1993), which established common graph formats, reference suites, and a 1996 proceedings volume~@dchallenge @dimacs.
+Early DIMACS participants distributed reference timing programs to normalize runtimes across different machines, yet machine-scaling factors remain noisy: Prosser~@prosser showed that normalizing runtimes via a single reference benchmark can still invert rankings even between closely related clique implementations.
 
 #figure(table(columns:(1.35fr,2.1fr,2.65fr),align:left,
  top,[Event or resource],[What participants did],[How to read the results],mid,
- [Second DIMACS Challenge, 1992–93~@dchallenge],[Studied implementations on common problems, including maximum clique.],[The archive supports comparisons across methods. A modern subset may have a different instance list.],
- [COLOR, 2002–03~@color],[Presented 15 papers at Cornell in 2002, with follow-up sessions in Copenhagen.],[A computational series on coloring and generalizations also supplied clique inputs. A workshop paper does not imply a competition placing.],
- [BHOSLIB, from 2005~@bhos @xx],[Searched for hidden solutions in constraint-derived instances, including the 4,000-vertex challenge.],[A single witness can meet a known bound. The date of discovery tells us little about the probability of repeating it.],
- [PACE 2019~@contest @pace],[Competed on exact minimum vertex cover. WeGotYouCovered won that track.],[The organizers list 87 solved instances for the winner in the preliminary results. These were vertex-cover inputs with their own representation and limits.],
- bot),caption:[Four frequently related sources of experimental evidence. Only the last row gives a ranking from that specific competition.]) <events>
+ [Second DIMACS Challenge, 1992–93~@dchallenge],[Evaluated exact and heuristic implementations on shared clique, coloring, and SAT suites.],[Provides a historical baseline, though modern studies often use modified subsets of the original list.],
+ [COLOR, 2002–03~@color],[Presented 15 computational papers at Cornell (2002) and follow-up sessions in Copenhagen.],[Supplied additional graph instances for coloring and clique; workshop appearance is not a competition ranking.],
+ [BHOSLIB, from 2005~@bhos @xx],[Challenged solvers to find hidden optimal cliques in Model RB instances, including `frb100-40`.],[A single witness settles a known target, but its discovery date tells us little about repeatable hit probability.],
+ [PACE 2019~@contest @pace],[Ran a formal competition on exact minimum vertex cover, won by #tl("WeGotYouCovered").],[Organizers reported 87 solved instances for the winner in preliminary results under vertex-cover inputs and limits.],
+ bot),caption:[Four widely cited sources of experimental evidence in clique and vertex-cover research. Only PACE 2019 produced a formal competition ranking.]) <events>
 
-== Different rules favor different behavior
-Consider a graph with a known target of 100.
-One solver returns 99 on every run.
-Another returns 100 once in ten trials and 95 on the other nine.
-A single best result favors the second solver, as does the probability of hitting 100.
-The median favors the first.
-If the target is a feasible lower bound on an open graph, success on this measure leaves the exact question open.
+#paragraph[Scoring rules and solver behavior][
+Scoring rules strongly shape which solver looks best, even on the exact same trial data.
+Consider a benchmark graph with a known optimum of 100, and compare two heuristics over ten trials: Solver A returns 99 on all ten runs, whereas Solver B returns 100 once and 95 on the other nine runs.
+A best-of-ten metric or hit-rate metric favors Solver B, whereas the median or mean clique size favors Solver A.
+Moreover, if the reference value of 100 is merely a known lower bound on an open graph rather than a proven optimum, matching it leaves the true value of $omega(G)$ unresolved.
+]
 
-For a proof competition, the relevant event may be acceptance by a checker before a cutoff.
-For a heuristic competition, the organizer must decide how to score an improvement over a reference value and how to aggregate repeated runs.
-In both cases a published input list, hidden test instances, fixed resource limits, and retention of every submitted witness make the result easier to interpret.
-As @events illustrates, a challenge record, a workshop comparison, and a contest victory support different claims.
+In a formal proof competition, the clean success event is acceptance by an independent proof checker before the cutoff.
+In a heuristic competition, organizers must specify upfront how improvements over baseline values are weighted and how repeated stochastic runs are aggregated.
+In both settings, publishing the exact instance list, reserving hidden test graphs, enforcing fixed resource limits, and archiving every submitted witness make the final scores auditable.
+As @events illustrates, a benchmark record, a workshop paper, and a formal competition win answer fundamentally different questions.
 
-#pg
-= Which solvers represent the state of the art? <solvers>
-The published comparison of CliSAT and MoMC uses the same dense and structured inputs for both exact solvers and gives explicit time limits~@clisat @order.
-We reconstructed @comparison from the family rows in Table 3 of San Segundo et al.~@clisat.
-In this experiment a solver receives credit for solving an instance to optimality.
-A timeout can still conceal a good feasible solution.
+= State-of-the-Art Solvers <solvers>
+Among modern exact solvers for dense and structured graphs, the published evaluation of #tl("CliSAT") against #tl("MoMC") provides a clean head-to-head comparison because both implementations ran on the exact same instances under explicit per-instance time limits~@clisat @order.
+We reconstructed @comparison directly from the family-level rows in Table 3 of San Segundo et al.~@clisat.
+In this exact-solver protocol, a solver receives credit only when it proves optimality before the cutoff, meaning a timeout can still conceal a strong feasible incumbent.
 
 #figure(table(columns:(1.6fr,1fr,1fr,1fr,2fr),align:(left,right,right,right,left),
- top,[Collection],[Inputs],[CliSAT],[MoMC],[Limit per instance],mid,
+ top,[Collection],[Inputs],[#tl("CliSAT")],[#tl("MoMC")],[Limit per instance],mid,
  [DIMACS],[86],[75],[75],[15 days],
  [CSPLIB],[223],[212],[168],[1,800 s],
  [MISCLIB],[151],[149],[83],[1,800 s or 15 days],
  [BHOSLIB],[41],[40],[40],[15 days],mid,
  [*Total*],[*501*],[*476*],[*366*],[],bot),
- caption:[Published exact solves. In MISCLIB the Sudoku family had 1,800 seconds and the other three families had 15 days.]) <comparison>
+ caption:[Published exact solves for #tl("CliSAT") and #tl("MoMC") reconstructed from Table 3 of San Segundo et al.~@clisat. Within MISCLIB, the Sudoku family had a 1,800-second limit and the other three families had a 15-day limit.]) <comparison>
 
-All 110 additional solves come from two collections.
-CSPLIB accounts for 44 and MISCLIB for 66.
-Sudoku alone accounts for 49, with 50 solves for CliSAT and one for MoMC.
-On the 12 `brock` instances both solvers finished, with reported average times of 827.7 seconds for CliSAT and 500.7 for MoMC.
-A reader interested mainly in that family would draw a different conclusion from the overall count.
+Looking beneath the aggregate total of 476 versus 366 solved instances reveals how concentrated the advantage is.
+All 110 additional solves by #tl("CliSAT") come from just two structured collections: 44 from CSPLIB and 66 from MISCLIB, with Sudoku instances alone accounting for 49 of that gap (50 solves for #tl("CliSAT") versus one for #tl("MoMC")).
+On DIMACS and BHOSLIB, both solvers finish the exact same number of instances (75 of 86 and 40 of 41, respectively), and on the 12 `brock` instances where both finish, #tl("MoMC") is actually faster on average (500.7 seconds versus 827.7 seconds for #tl("CliSAT")).
+A practitioner working primarily on hidden-clique dense graphs would therefore draw a very different conclusion from the overall solved count.
 
-#note[*Reading the source.*
-The prose accompanying the original table reverses the two MoMC subtotals for CSPLIB and MISCLIB.
-Adding the eight CSPLIB rows gives 168, and the four MISCLIB rows give $17+2+63+1=83$.
-These numbers agree with the printed total of 366.]
+#note[*Source-table verification.*
+The narrative text accompanying Table 3 in San Segundo et al.~@clisat accidentally swaps the #tl("MoMC") subtotals for CSPLIB and MISCLIB.
+Summing the eight individual CSPLIB rows yields 168, and summing the four MISCLIB rows yields $17 + 2 + 63 + 1 = 83$, which matches the printed overall total of 366.]
 
-== A comparison set depends on the task
-For large sparse graphs, PMC, MC-BRB, and HP-MC represent studies of sparse data structures, reduction, and parallelism~@pmc @chang @hpmc.
-For an independently checkable optimum, the proof-producing work in @logic adds a requirement absent from a conventional timing table.
-Weighted exact search has a separate literature, including the 2026 ULE-MWC study~@ule.
-Uniform weights remove the very variation that a weighted solver may exploit.
+#paragraph[Task-specific solver baselines][
+No single solver dominates across all regimes of MCP, so choosing baselines depends directly on the problem setting:
+]
+- *Large sparse networks:* #tl("PMC"), #tl("MC-BRB"), and #tl("HP-MC") represent the state of the art in sparse data structures, core reductions, and multicore parallelism~@pmc @chang @hpmc.
+- *Certified exactness:* Proof-logging exact solvers (@logic) add independent checkability that standard timing tables do not measure.
+- *Weighted exact search:* Maximum-weight clique has its own specialized literature, including the 2026 #tl("ULE-MWC") solver~@ule; evaluating weighted solvers with unit weights strips away the weight structure they exploit.
+- *Deadline heuristics:* #tl("DLS-MC"), #tl("PLS"), and #tl("NuMVC") serve as established historical baselines~@dls @pls @numvc, while #tl("ULSA+") produced the size-100 witness analyzed in @records.
 
-For deadline search, DLS-MC, phased local search, and NuMVC give historical reference points~@dls @pls @numvc.
-ULSA+ supplies the witness discussed in @records.
+As a concrete reference point for local search on `brock` graphs, Benlic and Hao~@bls report that #tl("BLS") reached the optimal sizes of 31 and 33 in all 100 trials on `brock400_3` and `brock400_4`, with mean CPU times of 5.08 and 3.17 seconds over successful runs, respectively.
+Those same two graphs turn out to drive the total-vertex difference in our one-second study in @results.
+In @study, we evaluate #fox alongside #tl("NuMVC"), our older #tl("AMC") implementation, and #tl("FastWClq") (run with unit weights).
+Attempting to fold exact proofs, deadline heuristics, weighted solvers, and different machines into a single leaderboard would conflate incompatible tasks.
 
-Benlic and Hao~@bls report that BLS reached the reference sizes of 31 and 33 in all 100 trials on each of `brock400_3` and `brock400_4`.
-Their mean CPU times over successful trials were 5.08 and 3.17 seconds, respectively.
-The same two graphs influence our one-second comparison in @results.
+= Records, Certificates, and Unresolved Bounds <records>
+The BHOSLIB benchmark suite contains five instances at each of eight standard size tiers plus a standalone 4,000-vertex challenge graph, `frb100-40`, whose optimum is 100 by construction~@bhos.
+In 2014, Rosin reported independent sets of size 99 on `frb100-40`~@bhos, and for more than a decade no solver closed the final one-vertex gap.
+In 2026, Uğurlu~@frb reported discovering a size-100 witness using #tl("ULSA+").
+With the two benchmark graph files and the published 100-vertex list in hand, we can independently settle this instance in seconds without repeating the underlying search.
 
-We include AMC as our older implementation and FastWClq as a weighted solver run with unit weights.
-Our comparison in @study addresses that particular choice of implementations and budgets.
-A ranking across all these programs would mix exact proofs, feasible solutions, different objectives, and different computers.
+== Independent Certificate Verification
+We extracted the 100 one-based vertex identifiers from Appendix A of Uğurlu's preprint and verified the original independent-set graph against the paper's published SHA-256 digest.
+The independent-set file contains 572,774 edges and the clique file contains 7,425,226 edges; checking every unordered vertex pair across both files confirms that they are exact complements on the same 4,000 vertex labels.
 
-#pg
-= Records, certificates, and unresolved bounds <records>
-BHOSLIB contains five instances at each of eight ordinary size settings and a separate challenge, `frb100-40`~@bhos.
-In 2014, Rosin reported independent sets of size 99 on the challenge graph~@bhos.
-In 2026, Uğurlu~@frb reported a set of size 100.
-With the two graph files and the published vertex list, a reader can settle this instance without running the search.
+#note[*Verified optimality certificate for `frb100-40`.*
+*Lower bound:* All 100 listed vertices are distinct, and all $binom(100, 2) = 4,950$ pairs appear as edges in the clique graph, certifying $omega(G) >= 100$.
 
-== An independent check
-We extracted the 100 one-based identifiers from Appendix A of Uğurlu's preprint and checked the original file against the paper's SHA-256 digest.
-The independent-set graph has 572,774 edges.
-The clique graph has 7,425,226.
-We checked the membership of every pair in both graphs, confirming that they are complements on the same 4,000 labels.
+*Upper bound:* Partitioning the 4,000 vertices into 100 consecutive blocks of 40 starting at vertex 1 yields $100 times binom(40, 2) = 78,000$ within-block pairs, and we verified that every single one of those 78,000 pairs is a nonedge in the clique graph.
+Because a clique can select at most one vertex from each independent block, $omega(G) <= 100$, establishing $omega(G) = 100$ (and a minimum vertex cover of size 3,900 in the original graph).]
 
-#note[*Lower bound.*
-The 100 listed vertices are distinct, and all 4,950 pairs are edges in the clique graph.
+The script `check_certificate.py` distributed with this survey reproduces both checks directly from the #np files.
+Full credit for discovering the certificate belongs to Uğurlu; our verification confirms that the certificate holds cleanly on the canonical #np graph files.
 
-*Upper bound.*
-Partition the labels into 100 consecutive groups of 40 starting at 1.
-We checked that all 78,000 pairs within groups are nonedges in the clique graph.
-A clique can take at most one vertex per group.
-Thus the clique number is 100, and the minimum vertex cover of the original graph has size 3,900.]
-
-The accompanying `check_certificate.py` performs both checks.
-The certificate belongs to Uğurlu.
-Our check establishes its validity on the #np files.
-
-== How often did the search succeed?
-The paper reports one successful ULSA+ process among 56, after 45.42 hours, and an exact replay with the original seed~@frb.
-In subsequent independent experiments, full ULSA, base ULSA, and NuMVC each received 56 processes with a budget of 71.75 hours apiece.
-None produced another size-100 witness.
-The replay checks reproducibility under the original conditions.
-The independent runs address how often a new search succeeds.
-We did not rerun those campaigns.
+== Search Reproducibility versus Discovery Rate
+Discovering a record witness and repeating that discovery from fresh randomness are two separate questions.
+Uğurlu~@frb reports that one #tl("ULSA+") process out of 56 found the size-100 clique after 45.42 hours, and that replaying the run with the original random seed reproduces the result exactly.
+In follow-up independent campaigns where full #tl("ULSA"), base #tl("ULSA"), and #tl("NuMVC") each ran 56 processes for 71.75 hours apiece, none produced another size-100 witness.
+In other words, exact seed replay confirms deterministic software reproducibility, whereas the independent multi-process runs measure how rarely a fresh stochastic search succeeds.
+We did not rerun those multi-day campaigns ourselves.
 
 #figure(table(columns:(1.5fr,1.4fr,1.4fr,1.4fr),align:(left,right,right,right),
  top,[Graph],[Feasible value],[Earlier upper],[New upper],mid,
  [`C500.9`],[57],[83],[73],
  [`C1000.9`],[68],[122],[115],
  [`C2000.9`],[80],[177],[168],bot),
- caption:[Selected #np targets and reported upper bounds from Krpan and Povh~@npbench @krpan, December 2026 preprint, version 2.]) <bounds>
-@bounds illustrates the other direction of progress.
-A smaller upper bound can eliminate many potential answers without changing the best feasible value.
-We have not independently verified the upper-bound computations in this preprint.
+ caption:[Selected open #np benchmarks showing known feasible clique sizes alongside tighter upper bounds reported by Krpan and Povh~@npbench @krpan (December 2026 preprint, version 2).]) <bounds>
 
-#pg
-= Four heuristics under a one-second limit <study>
-We compared four implementations on the 121 graphs of @bench.
-For each solver and graph, we used one worker and five seeds, 101 through 105.
-We include the 2,420 timed witnesses and 30 separate full-stage AMC witnesses with the repository~@fox.
-We checked every returned set against the corresponding normalized graph.
-We took the target values and evidence labels from the 31 December 2026 #np snapshot~@npbench.
+@bounds illustrates progress from the opposite direction: tightening upper bounds on open DIMACS graphs.
+Lowering the upper bound on `C2000.9` from 177 to 168 eliminates nine candidate integer values without changing the best known clique of size 80.
+We have not independently verified the upper-bound computations reported in Krpan and Povh's preprint, which shows why checkable upper-bound certificates matter just as much as checkable lower-bound witnesses.
+
+= Empirical Study: Four Heuristics under a One-Second Limit <study>
+To examine how heuristic comparisons behave under controlled conditions, we evaluated four implementations—#fox, #tl("NuMVC"), #tl("FastWClq"), and #tl("AMC")—across all 121 distinct graphs in our #np snapshot (@bench).
+For every solver and graph, we ran a single worker across five fixed random seeds (101 through 105), yielding 2,420 timed witnesses plus 30 separate full-stage #tl("AMC") witnesses archived in our repository~@fox.
+We independently verified every returned clique against its normalized graph and compared its size against the reference targets and evidence labels in the 31 December 2026 #np catalog~@npbench.
 
 == Protocol
-We used Linux on an Intel Core i7-13700 and assigned the same logical CPU to all four programs for a given graph.
-We ran the #fox and NuMVC pairs in randomized order and collected AMC and FastWClq in separate batches.
-Reading the graph counted toward one second of elapsed time.
-Conversion and verification took place outside the timed interval.
-The programs checked their clocks at different intervals, and the longest timed trial took 1.02736 seconds.
+All experiments ran on Linux using an Intel Core i7-13700 CPU, pinning all four solvers to the same logical core for any given graph.
+We executed #fox and #tl("NuMVC") pairs in randomized order to control for thermal or system drift, and ran #tl("AMC") and #tl("FastWClq") in separate batches.
+Graph-reading time counted inside the one-second wall-clock budget, whereas complement conversion and independent witness verification took place outside the timed interval.
+Because each solver polls its clock at slightly different intervals, the longest timed trial finished at 1.02736 seconds.
 
-#fox ran in automatic mode.
-It grows a clique and exchanges vertices, using graph size, density, and degree variation to decide when to allow conflict repair.
-This decision takes place inside #fox and is separate from choosing between programs in @select.
-
-NuMVC~@numvc searched for a cover in the complement.
-We converted its solution back to a clique before checking it.
-FastWClq 2.0~@fast used unit vertex weights and sampling limits of 4 and 64.
-We added output of feasible improvements to a private build.
-We used the sequential settings in the AMC source~@fox, with up to 25 stages.
-We added checkpoints after the initial greedy solution and each completed stage and scored the last available checkpoint.
+The four implementations differ substantially in both search strategy and input representation:
+- *#fox* ran in its default automatic mode, alternating clique growth and swaps while using graph size, density, and degree variation internally to decide when to invoke conflict-repair search (distinct from the external solver-selection rule studied in @select).
+- *#tl("NuMVC")*~@numvc searched for a minimum vertex cover on the complement graph $overline(G)$; we mapped each returned cover back to a clique in $G$ before verification.
+- *#tl("FastWClq") 2.0*~@fast ran with uniform unit vertex weights and sampling parameters 4 and 64, using a private build instrumented to log every feasible incumbent improvement.
+- *#tl("AMC")*~@fox ran with the sequential settings from its source distribution (up to 25 stages), instrumented with checkpoints after the initial greedy clique and after each completed stage so we could score the latest checkpoint available at the one-second cutoff.
 
 #figure(table(columns:(1.26fr,1.22fr,1fr,1fr,1.32fr),align:(left,right,right,right,right),
  top,[Solver],[At least once],[Median],[All five],[Trials hitting],mid,
  [#fox],[91],[81],[75],[411],
- [NuMVC],[90],[79],[74],[401],
- [FastWClq],[57],[53],[48],[261],
- [AMC],[28],[21],[20],[112],bot),
- caption:[Matches to the reference target. The first three columns count graphs out of 121. The last counts individual trials out of 605 per solver.]) <hits>
-The median in @hits reaches the target when at least three of the five trials reach it.
-For #fox the 81 matches consist of 63 of 73 proven optima, 13 of 40 optima reported by authors, and five of eight lower bounds.
-We retain the evidence labels of the frozen catalog for this analysis.
-Matching a target does not imply that the program established optimality.
+ [#tl("NuMVC")],[90],[79],[74],[401],
+ [#tl("FastWClq")],[57],[53],[48],[261],
+ [#tl("AMC")],[28],[21],[20],[112],bot),
+ caption:[Target matches across 121 #np graphs under a one-second limit (five seeds per graph, 605 trials per solver). The first three numeric columns count graphs out of 121; the last counts individual trials out of 605.]) <hits>
 
-== How much did the clock cost AMC?
-Only 293 of 605 timed runs completed all 25 stages.
-In 154 trials we could score only the greedy solution.
-We therefore ran the unmodified program to completion on six `brock` graphs, using the same five seeds.
-On the first two 200-vertex graphs the medians remained 19 and 10.
-On the first two 400-vertex graphs both remained 23.
-On `brock800_1` and `brock800_2` both medians rose from 16 to 18.
-#fox reached a median of 21 on each in one second.
-The six comparisons measure the sensitivity of this baseline to the cutoff.
+@hits summarizes overall target-matching performance, where a solver's median matches the target whenever at least three of its five trials reach it.
+#fox and #tl("NuMVC") perform closely across every aggregate column, with #fox edging ahead by two median matches (81 versus 79) and ten trial hits (411 versus 401), while #tl("FastWClq") and #tl("AMC") trail substantially under the one-second limit.
+Breaking down #fox's 81 median matches by catalog evidence label shows 63 of 73 proven optima, 13 of 40 author-reported optima, and five of eight known lower bounds.
+Again, matching a catalog target certifies only a lower bound and does not imply that the heuristic proved optimality.
 
-#pg
-= What the aggregate score hides <results>
-The first two rows of @hits differ by two median target matches.
-This difference leaves out any graph where both solvers miss the target by different amounts.
-For example, the reference value for `keller6` is at least 59.
-#fox and NuMVC returned medians of 55 and 57, respectively.
-Both receive zero credit for this graph in a count of targets reached.
+== Impact of the One-Second Cutoff on AMC
+Because #tl("AMC") was originally designed to run through 25 full ant-colony stages rather than under a one-second wall clock, only 293 of its 605 timed trials finished all 25 stages, and in 154 trials only the initial greedy clique was available before time expired.
+To measure how much this cutoff penalized #tl("AMC"), we ran the unmodified program to completion on six `brock` graphs using the exact same five seeds.
+On `brock200_1` and `brock200_2`, medians remained unchanged at 19 and 10, and on `brock400_1` and `brock400_2` both medians stayed at 23.
+On `brock800_1` and `brock800_2`, running to completion lifted both medians from 16 to 18, though #fox still reached a median of 21 on each in a single second.
+These six full-stage runs confirm that #tl("AMC")'s gap on larger graphs reflects both cutoff truncation and algorithmic speed.
+
+= Per-Family Results and Sensitivity Analysis <results>
+Aggregate hit counts like @hits hide two critical phenomena: (i) graphs where both solvers miss the target by different margins, and (ii) family-specific strengths that cancel out in a global sum.
+On `keller6`, e.g., the catalog target is at least 59, while #fox and #tl("NuMVC") achieved medians of 55 and 57, respectively.
+A binary target-hit counter assigns zero credit to both solvers on `keller6`, erasing #tl("NuMVC")'s two-vertex advantage.
 
 #figure(table(columns:(1.35fr,0.85fr,1.18fr,1fr,1.16fr,0.78fr,1.1fr),align:(left,right,right,right,right,right,right),
- top,[Family],[Graphs],[#fox],[NuMVC],[FastWClq],[AMC],[Wins / losses],mid,
+ top,[Family],[Graphs],[#fox],[#tl("NuMVC")],[#tl("FastWClq")],[#tl("AMC")],[Wins / losses],mid,
  [`C`],[7],[4],[4],[2],[0],[1 / 1],
  [`DSJC`],[2],[2],[2],[1],[0],[0 / 0],
  [`MANN_a`],[4],[2],[2],[1],[1],[0 / 0],
@@ -709,83 +585,76 @@ Both receive zero credit for this graph in a count of targets reached.
  [`san`],[11],[11],[11],[11],[0],[0 / 0],
  [`sanr`],[4],[4],[4],[4],[0],[0 / 0],mid,
  [*Total*],[*121*],[*81*],[*79*],[*53*],[*21*],[*5 / 9*],bot),
- caption:[Graphs reaching the target by median, grouped by name prefix. The last column counts larger and smaller #fox medians against NuMVC irrespective of the target.]) <byfamily>
+ caption:[Graphs reaching the reference target by median clique size, grouped by filename prefix. The rightmost column reports direct #fox wins and losses against #tl("NuMVC") by median size regardless of whether either solver hit the target.]) <byfamily>
 
-#fox tied NuMVC on 107 graphs, FastWClq on 55, and AMC on 21.
-It exceeded FastWClq on 66 graphs and AMC on 100, losing to neither by median.
-NuMVC won more direct comparisons than #fox, including seven of the eight disagreements in the `frb` family (@byfamily).
+@byfamily exposes a striking reversal between target hits and head-to-head wins.
+Across all 121 graphs, #fox tied #tl("NuMVC") on 107 graphs, #tl("FastWClq") on 55, and #tl("AMC") on 21; it beat #tl("FastWClq") on 66 graphs and #tl("AMC") on 100 without losing to either on any graph by median.
+Against #tl("NuMVC"), however, #fox won only five direct comparisons while losing nine, with seven of those nine losses concentrated in the 41-graph `frb` family.
 
-Summing medians gives 6,666 for #fox and 6,658 for NuMVC.
-On `brock400_3` the medians were 31 and 25, and on `brock400_4` they were 33 and 25.
-Removing these two graphs reverses the eight-vertex lead to a six-vertex deficit.
-This sensitivity check illustrates the influence of large margins on the sum.
-It gives no reason to remove either graph from the evaluation.
+Summing median clique sizes across all 121 graphs produces a different picture still: #fox totals 6,666 vertices versus 6,658 for #tl("NuMVC"), an eight-vertex lead.
+Yet almost all of that margin comes from just two hidden-clique graphs: on `brock400_3` #fox achieved a median of 31 versus 25 for #tl("NuMVC"), and on `brock400_4` it achieved 33 versus 25.
+Dropping those two graphs alone flips #fox's eight-vertex lead into a six-vertex deficit.
+This sensitivity check does not justify excluding either `brock` graph—rather, it shows how heavily a small number of large-margin instances can sway an unweighted total.
 
-== A different deadline
-On `frb100-40` the one-second medians were 91, 89, 77, and 71 in table order.
-In a separate #np experiment with two CPUs per method and 30 minutes, #fox found 95 and two NuMVC processes found 96 and 97.
-That experiment used one seed group.
-The CPU allocation, budget, and summary all changed, so it cannot isolate the effect of time.
+#paragraph[Behavior under a longer time budget][
+Rankings observed at one second do not necessarily hold under longer budgets.
+On `frb100-40`, the one-second medians in table order were 91 (#fox), 89 (#tl("NuMVC")), 77 (#tl("FastWClq")), and 71 (#tl("AMC")).
+In a separate #np endurance run allocating two CPUs per solver for 30 minutes, however, #fox reached size 95 while two #tl("NuMVC") processes reached 96 and 97.
+Because that endurance test used a single seed group and simultaneously changed the CPU allocation, time limit, and summary statistic, it cannot isolate the effect of time alone, yet it shows why we should never extrapolate one-second rankings blindly to 30-minute runs.
+]
 
-#pg
-= Can graph features select a solver? <select>
-Suppose we can choose between #fox and NuMVC after reading an input.
-The choice can help only on graphs where the two programs differ on the measure we care about.
-The more often they tie, the more useful it becomes to measure the cost of a mistake in vertices as well as the fraction of correct choices.
+= Feature-Based Algorithm Selection <select>
+Given that #fox led on `brock` graphs while #tl("NuMVC") won more `frb` comparisons, a natural question is whether a simple feature-based selector can beat both fixed solvers.
+In practice, switching solvers can only improve performance on the minority of graphs where the two solvers actually disagree.
+When solvers tie on nearly 90% of inputs, measuring the total vertex loss of misclassifications becomes far more informative than raw selection accuracy.
 
-== A rule from 28 graphs
-An earlier #np experiment suggested using #fox through 425 vertices and NuMVC above 425.
-We froze that threshold and evaluated it on the remaining 93 graph names.
-The experiment withholds individual graphs, although a related graph from the same family may have appeared among the original 28.
-We used the one-second medians of @study.
-The final row of @choice takes the larger observed median for each graph after both solvers have run.
+== Threshold Rule from 28 Graphs
+An earlier exploratory #np run on 28 graphs suggested a simple threshold rule: invoke #fox on graphs with at most 425 vertices and #tl("NuMVC") on graphs with more than 425 vertices.
+We froze that threshold and evaluated it out-of-sample on the remaining 93 graph names using the one-second medians from @study.
+Note that this split withholds individual graph filenames rather than entire families, so sibling graphs from the same generator can still appear in both sets.
 
 #figure(table(columns:(2fr,1.25fr,1.25fr,1fr),align:(left,right,right,right),
  top,[Choice],[Sum of medians],[Best or tied],[Vertices lost],mid,
  [#fox],[5,592],[85],[9],
- [NuMVC],[5,591],[89],[10],
+ [#tl("NuMVC")],[5,591],[89],[10],
  [425-vertex rule],[5,597],[90],[4],
  [Best in hindsight],[5,601],[93],[0],bot),
- caption:[Selection on 93 held-out graphs. Loss is the sum of shortfalls from the larger observed median on each graph. Ties count for both solvers.]) <choice>
-The two solvers tied on 81 graphs.
-The rule gained five vertices over #fox across the 93 graphs, or about 0.054 per graph.
-Even perfect foreknowledge of these particular medians could have gained only nine.
-@choice excludes the cost of choosing a program and preparing its input.
+ caption:[Out-of-sample solver selection on 93 held-out graphs. Vertices lost measures the total shortfall relative to the oracle best-in-hindsight median on each graph; ties count as best for both solvers.]) <choice>
 
-== Fresh seeds on the 12 disagreements
-We repeated the 12 disagreements using 11 new seeds per graph, 301 through 311.
-Seven became ties.
-#fox still led on `brock400_3`, `frb100-40`, and `p_hat1500-1`.
-NuMVC retained one-vertex advantages on `frb50-23-3` and `keller6`.
-The rule and #fox each totaled 560, compared with 554 for NuMVC.
-The repeat measures stability conditional on an initial disagreement.
-It tells us nothing about new disagreements among the 81 original ties.
+As @choice shows, the ceiling for improvement is very narrow because #fox and #tl("NuMVC") tied on 81 of the 93 held-out graphs.
+The 425-vertex rule gained just five vertices over always running #fox (about 0.054 vertices per graph), and even an oracle with perfect hindsight could gain only nine vertices across the entire 93-graph set.
+Moreover, @choice does not yet deduct the runtime cost of computing features or converting graph representations to invoke #tl("NuMVC").
 
-== Withholding entire families
-We also left out each of the 13 name prefixes in turn.
-On the other families, we fitted a single split on size, density, or the coefficient of variation of degrees, with at least four graphs per leaf.
-We also selected one fixed solver from the same training data.
-The tree totaled 6,660, the fold-specific fixed choices 6,652, and always choosing #fox 6,666.
-The tree lost 14 vertices on the two `brock` graphs from @results.
-We kept the existing default because the observed advantage of switching did not persist across these checks.
+== Fresh Seeds on the 12 Disagreements
+To test whether those 12 held-out disagreements reflected stable solver preferences or five-seed noise, we reran both solvers on the 12 disagreeing graphs using 11 fresh random seeds (301 through 311).
+Seven of the 12 disagreements vanished into ties.
+#fox kept its lead on `brock400_3`, `frb100-40`, and `p_hat1500-1`, while #tl("NuMVC") retained one-vertex leads on `frb50-23-3` and `keller6`.
+Across the 12 graphs, both #fox and the 425-vertex rule totaled 560 vertices compared with 554 for #tl("NuMVC"), erasing the selector's apparent advantage.
+Note that this retest measures stability conditional on an initial disagreement and does not tell us whether fresh seeds would create new disagreements among the 81 original ties.
 
-#pg
-= Do parallel workers duplicate the search? <workers>
-Four workers might visit very different sets of vertices and still finish with the same clique.
-Conversely, they might spend much of the allotted time near the same solution and diverge just before the deadline.
-To distinguish these possibilities we examined a separate set of 324 four-worker #fox runs.
+== Withholding Entire Families
+Finally, we evaluated family-level generalization via leave-one-family-out cross-validation across all 13 filename prefixes.
+On each training fold (12 families), we fit a single-split decision stump on vertex count, edge density, or the coefficient of variation of vertex degrees (requiring at least four graphs per leaf), and compared it against picking the single best fixed solver on the same training fold.
+Across all 121 graphs, the decision stump totaled 6,660 vertices and the fold-specific fixed choice totaled 6,652—both worse than simply running #fox everywhere (6,666), largely because the tree lost 14 vertices on the two `brock400` graphs from @results.
+Because the selector's gain failed to survive either fresh seeds or family holdouts, we kept #fox's existing single-solver default.
 
-We compared independent, cooperative, and adaptive modes on 12 graphs with nine seed groups per graph.
-Each group gave the four workers distinct consecutive seeds.
-The budget was 0.5 seconds except for `frb59-26-3` and `frb100-40`, which received one and three seconds, respectively.
-The diagnostic logs distinguish a worker's current set, which can contain conflicts during repair, from its best feasible clique.
+= Parallel Worker Overlap in CliqueFox <workers>
+When four parallel heuristic workers search the same graph, final output agreement can be misleading.
+Four workers might explore completely different neighborhoods and happen to converge on the same optimal clique at the end, or they might spend most of the budget duplicating work near the same incumbent and diverge right before the cutoff.
+To distinguish these two regimes, we analyzed a separate diagnostic dataset of 324 four-worker #fox runs.
+
+We compared three coordination modes—*independent*, *cooperative*, and *adaptive*—across 12 graphs with nine seed groups per graph (giving the four workers distinct consecutive seeds within each group), for 108 runs per mode.
+Each run used a 0.5-second budget, except `frb59-26-3` and `frb100-40`, which received one second and three seconds, respectively.
+Crucially, the diagnostic logs record each worker's *current working vertex set* (which may temporarily contain conflicts during repair) separately from its *best verified feasible clique*.
 
 #figure(canvas(length:1.13cm, {
   import draw: *
-  let lab(pos, s, a, col:ink) = content(pos,text(font:"Liberation Sans",size:9pt,fill:col,s),anchor:a)
+  let accent = rgb("#1f5a96")
+  let accent2 = rgb("#c25b14")
+  let lab(pos, s, a, col:black) = content(pos,text(font:"Liberation Sans",size:9pt,fill:col,s),anchor:a)
   for t in (0,25,50,75,100) {
     let x=t*0.103
-    line((x,0.35),(x,3.55),stroke:0.4pt + linecol)
+    line((x,0.35),(x,3.55),stroke: (paint: luma(190), thickness: 0.45pt, dash: "dashed"))
     lab((x,0.1),str(t)+"%","north")
   }
   for (i,(mode,cur,fin)) in (("Independent",12.1,21.1),("Cooperative",13.9,97.8),("Adaptive",10.3,64.2)).enumerate() {
@@ -793,113 +662,86 @@ The diagnostic logs distinguish a worker's current set, which can contain confli
     let a=cur*0.103
     let b=fin*0.103
     lab((-0.29,y),mode,"east")
-    line((a,y),(b,y),stroke:1.5pt + linecol)
-    circle((a,y),radius:0.105,fill:blue,stroke:none)
-    rect((b - 0.1,y - 0.1),(b+0.1,y+0.1),fill:gold,stroke:none)
-    lab((a,y+0.18),str(cur)+"%","south",col:blue)
-    lab((b,y - 0.17),str(fin)+"%","north",col:gold)
+    line((a,y),(b,y),stroke:1.2pt + luma(120))
+    circle((a,y),radius:0.105,fill:accent,stroke:0.6pt + black)
+    rect((b - 0.1,y - 0.1),(b+0.1,y+0.1),fill:accent2,stroke:0.6pt + black)
+    lab((a,y+0.18),str(cur)+"%","south",col:black)
+    lab((b,y - 0.17),str(fin)+"%","north",col:black)
   }
-}),kind:image,caption:[Mean pairwise overlap of current sets (blue circles) and final best cliques (orange squares). Each mode has 108 runs. The segments connect two summaries of the same mode.]) <overlap>
+}),kind:image,caption:[Mean pairwise Jaccard overlap of workers' current search sets during execution (blue circles) versus final best feasible cliques at the deadline (orange squares) across 108 four-worker #fox runs per mode.]) <overlap>
 
-== What we measured
-For two sets we used the Jaccard similarity, the size of their intersection divided by the size of their union.
-At each tenth of the budget from 10% through 90%, we averaged the six pairwise similarities.
-We retained a sample only if every worker reported within 2% of the budget on either side of its scheduled time.
-This retained 2,784 of 2,916 sample times.
-We averaged first within runs and then across runs.
-The final measure compares the four best feasible cliques.
+== Overlap Measurement Protocol
+We quantified similarity between any two workers' vertex sets using the *Jaccard index* (intersection size divided by union size).
+At every 10% checkpoint from 10% through 90% of the time budget, we averaged all six pairwise Jaccard similarities among the four workers, retaining a checkpoint only if all four workers logged within 2% of the scheduled timestamp (retaining 2,784 of 2,916 scheduled checkpoints).
+We averaged checkpoints within each run first and then across all 108 runs per mode, while computing final overlap directly on the four workers' best feasible cliques at the deadline.
 
-== What agreement tells us
-All four final cliques were identical in 99 of 108 cooperative runs, 27 adaptive runs, and nine independent runs.
-Yet the mean overlap of current sets for cooperative workers was only 13.9% (@overlap).
-On `frb100-40` the cooperative workers agreed at the end in all nine runs and averaged just 4.0% overlap during the search.
+== Final Agreement versus Mid-Search Diversity
+@overlap reveals a sharp split between mid-search trajectories and final outcomes.
+At the deadline, all four workers reported the exact same final clique in 99 of 108 cooperative runs, 27 adaptive runs, and only nine independent runs (mean final Jaccard overlap of 97.8%, 64.2%, and 21.1%, respectively).
+During the search itself, however, cooperative workers averaged just 13.9% overlap across their active working sets—barely higher than independent workers (12.1%) and adaptive workers (10.3%).
+On `frb100-40`, cooperative workers converged to identical final cliques in all nine runs while averaging only 4.0% working-set overlap mid-search.
 
-Cooperation beat independent search in 11 paired runs, tied in 85, and lost in 12.
-The high final agreement shows that the workers often shared a result.
-The samples cannot tell us how many distinct states they visited between observations, or whether communication paid for itself in elapsed time.
+In paired solution-quality comparisons, cooperative mode beat independent mode on 11 runs, tied on 85, and lost on 12.
+Thus, high final agreement confirms that cooperative workers reliably propagate strong incumbents once discovered, yet periodic snapshots alone cannot tell us how many redundant states workers visited between checkpoints or whether communication overhead paid for itself in wall-clock time.
 
-#pg
-= How to compare results across studies <evaluate>
-Suppose a paper reports an average of five seconds to find a clique of size 80.
-Before using this number, we need the target, number of attempts, number of successes, cutoff, and treatment of unsuccessful runs.
-The BLS results discussed in @solvers give the mean for successful trials.
-If every trial succeeds, this distinction vanishes.
-Otherwise it can determine which method looks faster.
+= Methodological Guidelines for Empirical Comparisons <evaluate>
+Comparing solver results across papers is notoriously error-prone when summary statistics omit how failures and cutoffs were treated.
+Suppose a paper reports an average time of five seconds to reach a clique of size 80: before acting on that number, we must know (i) the exact target, (ii) the number of attempts and successes, (iii) the per-trial cutoff, and (iv) how timeouts were handled.
+In the #tl("BLS") results we cited in @solvers, e.g., the reported mean CPU times average over *successful* trials; when every trial succeeds this distinction disappears, but when some trials fail it can completely reverse which solver appears faster.
 
-== Time to a target
-Assume ten trials run with a 60-second cutoff.
-Two meet the target at five and seven seconds.
-Their conditional mean is six seconds.
-If the other eight use their entire budget, the experiment has spent 492 seconds and returned two successes.
-The other eight observations tell us that the time to target exceeded 60 seconds, leaving the eventual hitting time unknown.
-This is right censoring.
+== Time to a Target
+To make this distortion concrete, consider ten trials run with a 60-second cutoff where two trials hit the target at five and seven seconds while the remaining eight time out.
+The conditional mean over successful runs is a flattering six seconds, even though the experiment actually consumed 492 seconds of CPU time for just two successes.
+Statistically, the eight timeouts are *right-censored* observations: we know only that their hitting time exceeds 60 seconds, not when (or whether) they would eventually succeed.
 
-Run-time distributions describe the probability of success by each deadline~@runtime.
-With a common cutoff, the fraction of all trials that have succeeded by a given earlier time gives a direct estimate.
-For a sequence of possible targets, recording a timestamp for every improvement also lets us reconstruct the quality at different deadlines.
-Reporting only the final clique loses that information.
+Run-time distributions (RTDs) address right censoring cleanly by plotting the empirical probability of hitting the target by each time $t$ up to the common cutoff~@runtime.
+Better still, logging a timestamp for every feasible incumbent improvement lets researchers reconstruct solution quality at any earlier deadline without rerunning the solver—information that is permanently lost when a harness records only the final clique at timeout.
 
-== Comparing many instances
-A cumulative solved-count plot shows how many inputs a solver has completed by time $t$.
-For exact algorithms, completion should include any required proof.
-A performance profile~@profiles instead shows the fraction of problems on which a solver comes within a given factor of the fastest time in a comparison set.
-Adding a new competitor can change the denominator on many inputs.
-A report should state how it handles timeouts, zero times, and inputs where no competitor succeeds.
+== Comparing Many Instances
+Across a multi-graph suite, cumulative solved-count plots (cactus plots) show how many instances each solver finishes by time $t$; for exact solvers, completion time should explicitly include proof generation whenever certification is required.
+Performance profiles~@profiles instead plot the fraction of instances on which a solver finishes within a factor $tau$ of the fastest solver in the comparison set.
+Because performance profiles normalize against the best competitor in the pool, adding or removing a single strong solver can shift the curves of every other solver, so reports must explicitly state how they treat timeouts, sub-millisecond zero times, and instances solved by no competitor.
 
-For heuristic results, differences in clique size have an immediate interpretation on each input.
-Across inputs, totals, normalized gaps, win counts, and target hits assign different importance to the same pair of solutions.
-On a graph where the target is a lower bound, a shortfall of two from that target implies a shortfall of at least two from the optimum.
-The actual loss remains unknown.
+For deadline heuristics, raw clique-size differences have an immediate, concrete meaning on each individual graph, whereas aggregating across graphs via total vertices, normalized gaps, win counts, or target hits weights the exact same discrepancies differently (as we saw in @results).
+Moreover, when a catalog target is only a known lower bound on an open graph, falling two vertices short of that target implies falling *at least* two vertices short of $omega(G)$, while the true optimality gap remains unknown.
 
-== What counts as another observation?
-Extra seeds on one graph measure variation conditional on that graph.
-Extra graphs from one generator measure variation within that generator.
-Neither supplies independent evidence about a new application domain.
-Intervals for a claim about a population of graphs should reflect the sampling of graphs and related families, as well as variation across trials.
+== Independence of Observations
+Not every additional solver run provides an independent sample of generalization.
+Running extra random seeds on the same graph measures stochastic variance conditional on that single graph, while sampling additional graphs from the same random generator measures within-family variance; neither provides independent evidence about an unseen application domain.
+Any confidence interval or statistical test claiming superiority over a population of graphs must therefore account for graph-family clustering as well as seed variance.
 
-The 605 runs per solver in @study have only 121 distinct inputs.
-The five seeds are too few to estimate rare success probabilities precisely.
-We report paired differences and sensitivity checks for this fixed suite and avoid inferring a population ranking from the two-target difference in @hits.
+In our @study evaluation, e.g., 605 trials per solver cover only 121 distinct graphs (grouped into 13 families), and five seeds per graph are too few to estimate rare tail hit probabilities reliably.
+For that reason, we report paired per-graph differences and explicit sensitivity checks on this fixed benchmark suite rather than claiming a statistically significant population ranking from a two-target lead in @hits.
 
-#pg
-= Choosing a solver and interpreting the answer <practice>
-The first choice is the output that the application can use.
-In @example a list of four vertices and a four-coloring suffice.
-On `C2000.9`, even a clique matching the catalog target leaves a substantial interval.
-For a registration application, several mutually inconsistent candidate alignments can each justify further checking.
-These cases call for different stopping rules and different evidence.
+= Practical Solver Selection and Open Questions <practice>
+Selecting a maximum clique solver starts with the output contract required by the application.
+On a small graph like @example, a four-vertex witness and a four-coloring settle everything immediately.
+On an open dense graph like `C2000.9`, matching the known size-80 witness is still practically useful even while the upper bound remains at 168.
+Conversely, in 3D geometric registration, returning a single maximum clique can discard valid competing pose hypotheses that downstream verification needs to score.
 
 #figure(table(columns:(1.4fr,2fr,2.35fr),align:left,
  top,[Need],[Representative starting points],[What to preserve],mid,
- [One good clique by a deadline],[DLS-MC, BLS, NuMVC, AMC, #fox (@heur, @study)],[Witnesses, timestamps, seeds, and success frequencies at the requested deadline.],
- [An exact size on dense inputs],[Bit-parallel branch and bound, MoMC, CliSAT (@exact, @logic)],[Incumbent and upper bound, proof status, elapsed time to each, and memory use.],
- [An exact size on a large network],[PMC, MC-BRB, HP-MC (@sparse)],[Original and reduced sizes, input and reduction costs, peak memory, and thread counts.],
- [A weighted solution],[LSCC or FastWClq for feasible values, ULE-MWC for exact search (@solvers)],[Weights, objective convention, witness weight, and bound if available.],
- [All maximal cliques],[Bron–Kerbosch and sparse enumeration methods (@problem)],[Output definition, duplicates, delay, total output size, and time spent writing it.],
- [Independent verification],[A matching coloring or a checked proof (@logic, @records)],[Original graph, vertex mapping, solution, proof artifact, and checker version.],bot),
- caption:[Starting points for a comparison. The appropriate method depends on the output contract, input representation, and resource limit.]) <guide>
+ [One strong clique by a deadline],[#tl("DLS-MC"), #tl("BLS"), #tl("NuMVC"), #tl("AMC"), #fox (@heur, @study)],[Verified witnesses, improvement timestamps, random seeds, and hit rates at the target cutoff.],
+ [Exact size on dense graphs],[Bit-parallel branch-and-bound, #tl("MoMC"), #tl("CliSAT") (@exact, @logic)],[Incumbent and upper bound, proof status, time to witness and proof, and memory usage.],
+ [Exact size on large sparse networks],[#tl("PMC"), #tl("MC-BRB"), #tl("HP-MC") (@sparse)],[Original and reduced graph sizes, I/O and reduction costs, peak memory, and thread counts.],
+ [Weighted clique optimum],[#tl("LSCC") or #tl("FastWClq") for heuristics; #tl("ULE-MWC") for exact search (@solvers)],[Vertex or edge weights, empty-set convention, witness weight, and upper bound if available.],
+ [All maximal cliques],[Bron–Kerbosch and sparse enumeration algorithms (@problem)],[Exact output definition, duplicate checks, enumeration delay, total count, and output I/O time.],
+ [Independent verification],[Proper coloring or pseudo-Boolean proof logging (@logic, @records)],[Input graph digest, vertex mapping, witness, proof artifact, and checker version.],bot),
+ caption:[Practical starting points for maximum clique tasks. The right solver family and archived evidence depend on the output contract, input sparsity, and resource budget.]) <guide>
 
-== Questions the evidence leaves open
-*Which records are independently checkable?*
-The two files and one vertex list in @records allowed a complete check.
-For open graphs, maintaining the best witness and the strongest justified upper bound as separate, dated records would make incremental progress visible.
+#paragraph[Open empirical questions][
+Our literature review and experiments point to three concrete questions that current benchmark evidence leaves unresolved:
+]
+- *Independently checkable benchmark records:* On `frb100-40` (@records), two canonical graph files and a 100-vertex list allowed us to complete third-party verification in seconds. For open graphs (e.g., `C2000.9`), maintaining the best verified witness and the strongest checkable upper bound as separate, dated artifacts would make incremental progress auditable across papers.
+- *Transfer of solver specialization:* Published algorithm selectors (@learn) evaluate different solver pools and metrics, while our threshold selector in @select lost its advantage under fresh seeds and family holdouts. Future selection studies need family-disjoint test splits that explicitly account for both feature-extraction overhead and the vertex cost of misclassifications.
+- *Net payoff of parallel worker cooperation:* Our diagnostic runs in @overlap show that high final agreement among cooperative workers reveals almost nothing about mid-search trajectory diversity. Quantifying the true payoff of sharing incumbents requires measuring time-to-target distributions, hit probabilities, and total CPU time across matched single-core and multi-core budgets.
 
-*When does specialization transfer?*
-The two published selectors in @learn predict different kinds of performance.
-Our smaller experiment in @select lost its advantage on fresh seeds.
-A useful comparison should include unfamiliar graph sources, the cost of computing features, and the cost of choosing incorrectly.
+= Conclusion <conclusion>
+Across seven decades of maximum clique research, algorithmic progress has consistently outpaced our ability to compare solvers cleanly unless we separate three distinct outputs: finding a feasible witness, proving that no larger clique exists, and independently checking the resulting claim.
+The verified size-100 certificate on `frb100-40` illustrates how easy checking can be even when discovery takes dozens of CPU-hours and rarely repeats, whereas `C2000.9` shows how useful a strong feasible witness remains even when upper and lower bounds sit 88 vertices apart.
+Similarly, our controlled experiments on 121 #np graphs demonstrate that aggregate hit counts, total vertex sums, and naive feature-based selectors can all obscure family-level trade-offs and seed sensitivity.
+Treating @guide as an evidence contract—preserving normalized inputs, verified witnesses, improvement timestamps, and checkable bounds alongside code—gives both researchers and practitioners a sound foundation for evaluating future clique solvers.
 
-*What does cooperation buy?*
-@overlap shows that agreement at the deadline gives little information about earlier states.
-The value of exchanging solutions remains an empirical question about time to target, success probability, and total processor time.
-
-#note[*Conclusion.*
-@guide returns to the distinction between a witness and a proof.
-The size-100 result on `frb100-40` is easy to check and difficult to repeat.
-The size-80 result on `C2000.9` is useful even though the reported bounds remain far apart.
-A survey of solver performance needs to preserve both distinctions.]
-
-#pg
 #show bibliography: set text(size: 10pt)
 #show bibliography: set par(leading: 0.48em, spacing: 0.52em, justify:false)
 #bibliography("survey.bib",title:[References],style:"ieee")
