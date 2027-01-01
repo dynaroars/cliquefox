@@ -3,3 +3,5 @@
 !/bench/timed.jsonl.gz
 !/bench/*/timed.jsonl.gz
 !/bench/coverage/*/timed.jsonl.gz
+!/bench/validation/*/timed.jsonl.gz
+!/bench/validation/endurance.jsonl.gz
