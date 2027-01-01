@@ -95,6 +95,8 @@ def valid(binary, path, i, cpus):
     ):
         raise ValueError(result)
     logs = [json.loads(line) for line in p.stderr.splitlines() if line.startswith("{")]
+    # C++ logs one empty witness on a zero-vertex graph. Rust logs no improvement.
+    best = -1 if len(adj) == 1 else 0
     previous = []
     ids = set()
     elapsed = 0
@@ -110,10 +112,11 @@ def valid(binary, path, i, cpus):
         else:
             check_clique(event["witness"], adj)
             if (
-                not len(previous) < event["value"] == len(event["witness"])
+                not best < event["value"] == len(event["witness"])
                 or not event["elapsed_s"] >= elapsed
             ):
                 raise ValueError(event)
+            best = event["value"]
             previous = event["witness"]
             elapsed = event["elapsed_s"]
     if sorted(previous) != vs or ids != set(range(workers)) or local_best != len(vs):
