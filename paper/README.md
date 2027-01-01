@@ -19,10 +19,11 @@ typst compile paper/cliquefox.typ paper/cliquefox.pdf
 
 ## Verification and Archived Data
 
-All benchmark tables evaluate frozen commit `2d28777` (a subsequent commit `71308f6` adds a zero-budget greedy fallback and a 17th unit test without changing any evaluated table).
-Inspect `docs/results.csv`, `docs/trials.csv`, `docs/frontier.csv`, `bench/FRONTIER.md`, and `paper/data/compare.csv` (124 summary rows covering 1 s and 10 s 30-seed comparisons) to verify every reported figure.
+External baseline comparisons and single-change ablations (RQ1–RQ3) evaluate frozen C++ commit `2d28777` (a subsequent commit `71308f6` adds a zero-budget greedy fallback without changing those tables).
+Inspect `docs/results.csv`, `docs/trials.csv`, `docs/frontier.csv`, `bench/FRONTIER.md`, and `paper/data/compare.csv` (124 summary rows covering 1 s and 10 s 30-seed comparisons) to verify those figures.
 Raw trial records for the 1 s `compare` suite reside in `docs/frontier.jsonl`, raw trial records for the 10 s `compare` suite reside in `paper/data/compare-10s.jsonl`, and both summaries reside in `paper/data/compare.csv`.
-Run `make test-reference` from the repository root to test the C++ reference at `e233438`.
-Run `make test` to test the current Rust solver.
-For the measurements in the paper, build `2d28777` in a separate checkout.
-To independently verify published witnesses in `docs/frontier.jsonl` once normalized graphs are installed, run `python3 bench/frontier_report.py verify --out docs`.
+The Rust-versus-C++ multi-worker validation (RQ4) uses archived matched runs in `bench/rust/validation/w{1,4,8,16}/`, step-level replay logs in `bench/rust/replay.csv`, and negative grouped-search experiments in `bench/rust/coverage/neighborhood.csv` and `bench/rust/perturb/`.
+Run `make test` from the repository root to test the default Rust solver (8 Rust unit tests + 19 shared CLI tests).
+Run `make test-reference` to test the frozen C++23 reference at `e233438`.
+For the frozen `2d28777` C++ tables, build `2d28777` in a separate checkout.
+To independently verify published witnesses once normalized graphs are installed, run `python3 bench/frontier_report.py verify --out docs` and `for w in 1 4 8 16; do BENCH_DIR="bench/rust/validation/w$w" python3 bench/rust/match.py "$w"; done`.

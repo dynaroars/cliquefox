@@ -66,37 +66,19 @@
   #v(4pt)
   #text(size: 1.0em)[ThanhVu Nguyen]
   #v(2pt)
-  // #text(size: 0.9em, fill: luma(80))[December 2026]
   #text(size: 0.9em, fill: luma(80))[January 2027]
 ]
 #v(6pt)
 
 #paragraph[Abstract][
-// The Maximum Clique Problem (MCP) asks for a largest set of pairwise adjacent vertices in an undirected graph.
-// Because benchmark families exhibit very different graph structures—such as partitioned constraint encodings (`frb`), dense Steiner-triple graphs (`MANN_a`), planted-clique graphs (`brock`), and dense graphs without those patterns (`C`, `keller`)—a single local-search neighborhood rarely performs evenly across all of them.
-// We present #fox (revision `2d28777`), an evolution of an earlier baseline (`e311c42`).
-// The main idea is to inspect cheap graph statistics and lightweight structural detectors up front, then route each graph to a tailored local-search or exact sub-procedure—handling partitioned domains, triangle decompositions, two-hop overlap, dense complements, or general swap search as appropriate—while guarding witness validity across fallbacks and deadlines.
-//
-// We evaluate #fox on 121 #np graphs spanning 13 DIMACS and BHOSLIB families under a one-second single-worker budget, independently verifying every returned clique witness.
-// In a 363-trial paired revision audit comparing `2d28777` against `e311c42`, `2d28777` raises median target matches from 79 to 100 of 121 graphs (301 versus 234 target-hitting trials; 124 paired wins, 237 ties, and 2 losses) and adds 209 vertices in summed medians.
-// Across 2,420 verified one-second trials against saved baseline runs on the same hardware (plus 30 separate native-completion #amc trials), #fox matches 104 of 121 targets by median compared to 79 for #numvc, 53 for #fastw, and 21 for #amc, recording 36 wins, 83 ties, and 2 losses against #numvc by median (+70 total vertices).
-// Finding a largest clique in an undirected graph is a classic NP-hard problem whose benchmark families differ sharply in structure.
-// Partitioned constraint graphs (`frb`), Steiner-triple graphs (`MANN_a`), camouflaged planted-clique graphs (`brock`), and dense graphs without those patterns (`C`, `keller`) stress different search neighborhoods, so a single move operator rarely works evenly across all of them.
-// We present #fox (frozen evaluation revision `2d28777`), a structure-aware local search solver that profiles each input graph, runs bounded structural detectors, and dispatches the graph to a matching search or exact sub-procedure while maintaining explicit witness invariants.
-// Single-change ablations across 1,440 trials show which design choices measurably help: partition detection and SIMD cost updates on `frb`, Steiner-triple reduction on `MANN_a`, exact sparse bipartite matching on `hamming`, two-for-one plateau swaps on `brock400_1` and `C4000.5`, and separating plan selection from low-overlap vertex ranking on `brock`.
-//
-// We evaluate frozen `2d28777` on 121 #np graphs spanning 13 DIMACS and BHOSLIB families under single-worker one-second budgets, plus 30-seed follow-up comparisons at one and ten seconds on the 17 graphs missed by median.
-// In a 363-trial paired audit against baseline `e311c42`, `2d28777` raises median target matches from 79 to 100 of 121 graphs (+209 summed median vertices).
-// Across 2,420 timed one-second trials against saved baselines (plus 30 separate native-completion #amc trials), #fox matches 104 of 121 targets by median versus 79 for #numvc, 53 for #fastw, and 21 for #amc (36 wins, 83 ties, and 2 losses against #numvc; +70 total vertices).
-// On the 14 selected `frb` misses at 1.0~s and 10.0~s, #fox records 50 and 215 target hits out of 420 trials versus 0 and 9 for LibMVC-#numvc, 33 and 160 for Rosin's ULSA, and 24 and 176 for our reimplementation of published ULSA+ repair operators, while both #fox and LibMVC-#numvc reach target 59 on `keller6` in all 30 ten-second trials.
 Finding a largest clique in a graph is a classic hard problem whose benchmarks vary sharply in structure.
 Because partitioned constraint graphs, triangle-structured graphs, planted-clique graphs, and dense graphs without those patterns stress different search neighborhoods, one local-search strategy rarely works evenly everywhere.
 We present #fox, a structure-aware heuristic solver that profiles each graph, detects tractable patterns directly from its edges, and dispatches a matching search or exact procedure while checking solution validity across fallbacks.
 
-// Across 121 benchmark graphs at one second with one worker, #fox matches 104 targets by median versus 79 for #numvc, 53 for #fastw, and 21 for #amc.
 Across 121 benchmark graphs at one second with one worker, #fox matches 104 targets by median versus 79 for #numvc and 53 for #fastw.
 Single-change ablations show which choices actually help: on `frb100-40`, e.g., disabling partition detection lowers the one-second median from 95 to 89.
 On 14 hard partitioned graphs missed at one second, extending the budget from one to ten seconds lifts #fox from 50 to 215 target hits out of 420 trials, outpacing all compared baselines.
+In a 2,420-pair comparison across 1, 4, 8, and 16 workers on a 16-core host, our dependency-free Rust implementation matches the frozen C++ reference in solution quality (2,188 versus 2,184 target hits), reaches targets 17.7% faster by median among shared hits, and solves 118 of 121 graphs at least once in one second with 16 workers.
 ]
 
 = Introduction <sec:intro>
@@ -108,35 +90,22 @@ Under short wall-clock limits, stochastic local search (SLS) heuristics seek a l
 In practice, benchmark families exhibit distinct structural properties.
 For example, a `frb` graph encodes a random constraint satisfaction problem in which $G$ partitions into fixed-width independent vertex groups, with inter-group nonedges representing forbidden value pairs~@xx.
 On such graphs, an unweighted group-level min-conflicts move~@rosin operates directly on the partition structure rather than generic single-vertex swaps.
-// By contrast, `MANN_a` instances have density above 0.99 and a complement built from disjoint degree-3 triangles anchored to a small independent core, whereas `brock` graphs embed a planted clique with ordinary vertex degrees and elevated two-hop overlap.
 By contrast, the larger `MANN_a` instances (`MANN_a45` and `MANN_a81`, both with density above 0.99, whereas `MANN_a9` has density 0.927) have a complement built from disjoint degree-3 triangles anchored to a small independent core, whereas `brock` graphs camouflage a planted clique with ordinary vertex degrees and anomalously low external two-hop overlap relative to neighbor degrees.
 Meanwhile, other dense graphs (e.g., random `C2000.9` and algebraic `keller6`) trigger none of these specialized detectors and rely on dynamic conflict weighting and flip throughput~@numvc.
 
-// This structural diversity motivated evolving #fox from baseline revision `e311c42` to our frozen evaluation revision `2d28777`~@fox.
-// Baseline `e311c42` consisted of 453 lines in `cliquefox.cpp` (plus a separate 316-line `parallel.hpp` coordinator) using `std::ifstream` DIMACS parsing, scalar bitset swap search, and nested-vector complement repair.
-// Under a one-second budget, `e311c42` returned trivial size-1 cliques on several 4,000-vertex trials (e.g., `C4000.5` and `frb100-40`), lacked partition detection for `frb` and triangle reduction for `MANN_a`, lacked overlap guidance for `brock`, and stored complement adjacency in nested vectors.
-// In revision `2d28777`, we address these gaps while keeping dispatch rules explicit and auditable.
-// We pair a strict zero-copy `mmap` reader (with FIFO fallback) and deterministic structural detectors with five specialized search engines guarded by explicit witness and overflow invariants.
-// Rather than assuming every added mechanism helps equally, we test individual components through 30-seed single-change ablations (`docs/frontier.csv`).
-// Those ablations confirm clear gains from partition detection and SIMD cost updates on `frb`, Steiner-triple reduction on `MANN_a`, exact bipartite matching on `hamming`, and two-for-one swaps on `brock400_1` and `C4000.5`, while revealing that `brock400_1` benefits primarily from plan selection whereas `brock800_1` depends on the low-overlap vertex ranking itself, and that exact small-cover extraction and two-step rescue produce no measurable one-second change on the tested `frb` graphs.
-// All benchmark tables in this paper evaluate frozen `2d28777` (which shipped with 16 unit tests); we also document follow-up commit `71308f6`, which adds a bounded greedy fallback when preprocessing exhausts the repair budget and extends the test suite to 17 tests.
-// We make no state-of-the-art claim across all solvers or budgets, and we explicitly report remaining misses and shared-host limits.
-To handle this structural diversity without hiding behavior behind an opaque ensemble, we developed #fox (`2d28777`)~@fox.
-#fox pairs a strict zero-copy `mmap` reader (with FIFO fallback) and deterministic structural detectors with five specialized search engines guarded by explicit witness and overflow invariants.
+To handle this structural diversity without hiding behavior behind an opaque ensemble, we developed #fox~@fox.
+We evaluate frozen C++ revision `2d28777` in our broad external comparisons and ablations, and we validate our current dependency-free Rust 2024 default implementation (`src/`) against the frozen C++23 reference (`legacy/cliquefox/`, `e233438`).
+#fox pairs fast zero-copy DIMACS ingestion and deterministic structural detectors with five specialized search engines guarded by explicit witness and overflow invariants.
 Rather than assuming every added mechanism helps equally, we isolate individual components through 30-seed single-change ablations (`docs/frontier.csv`).
 Those ablations confirm clear gains from partition detection and SIMD cost updates on `frb`, Steiner-triple reduction on `MANN_a`, exact bipartite matching on `hamming`, and two-for-one swaps on `brock400_1` and `C4000.5`, while showing that `brock400_1` benefits primarily from plan selection whereas `brock800_1` depends on the low-overlap vertex ranking itself, and that exact small-cover extraction and two-step rescue produce no measurable one-second change on the tested `frb` graphs.
-We make no state-of-the-art claim across all solvers or budgets, and we explicitly report remaining misses and shared-host limits.
+We make no state-of-the-art claim across all solvers or budgets, and we explicitly report remaining misses, negative search experiments, and host constraints.
 
-// In this paper, we make four contributions:
-// (i) we present the architecture and five specialized search engines of #fox (`2d28777`), detailing our structural detectors, L1-resident SIMD grouped search, Steiner-triple reduction, bit-parallel overlap-guided local search, flat-CSR repair, and exact sparse bipartite matching (@sec:overview and @sec:engines);
-// (ii) we formalize seven correctness invariants protecting witness integrity across fallbacks, bit-packed SIMD updates, exact sub-procedures, and deadlines, together with audit defects fixed in `2d28777` and the zero-budget fallback added in `71308f6` (@sec:invariants);
-// (iii) we evaluate `2d28777` across 121 #np graphs via a 363-trial paired revision audit (`docs/audit.csv`) and 2,420 timed one-second trials (+ 30 native #amc trials) against saved #numvc, #fastw, and #amc baselines (`docs/results.csv`, `docs/trials.csv`; @sec:method through @sec:compare); and
-// (iv) we isolate which structural choices measurably help via 1,440 single-change ablation trials and 510 label-shuffle trials (`docs/frontier.csv`), and compare `2d28777` at 1.0~s and 10.0~s against LibMVC-#numvc, Rosin's ULSA, and our reimplementation of published ULSA+ repair operators across the 17 selected missed graphs (`paper/data/compare.csv`; @sec:ablate and @sec:compare10).
-In this paper, we make four contributions:
-(i) we present the architecture and five specialized search engines of #fox (`2d28777`), detailing our structural detectors, L1-resident SIMD grouped search, Steiner-triple reduction, bit-parallel overlap-guided local search, flat-CSR repair, and exact sparse bipartite matching (@sec:overview and @sec:engines);
-(ii) we formalize seven correctness invariants protecting witness integrity across fallbacks, bit-packed SIMD updates, exact sub-procedures, and deadlines, together with concrete defects fixed during auditing (@sec:invariants);
-(iii) we evaluate #fox across 121 #np graphs via 2,420 timed one-second trials (plus 30 separate native #amc trials) against saved #numvc, #fastw, and #amc baselines (`docs/results.csv`, `docs/trials.csv`; @sec:method and @sec:compare); and
-(iv) we isolate which structural choices measurably help via 1,440 single-change ablation trials and 510 label-shuffle trials (`docs/frontier.csv`), and compare #fox at 1.0~s and 10.0~s against LibMVC-#numvc, Rosin's ULSA, and our reimplementation of published ULSA+ repair operators across the 17 selected missed graphs (`paper/data/compare.csv`; @sec:ablate and @sec:compare10).
+In this paper, we make five contributions:
+(i) we present the architecture and five specialized search engines of #fox, detailing our structural detectors, L1-resident SIMD grouped search, Steiner-triple reduction, bit-parallel overlap-guided local search, flat-CSR repair, and exact sparse bipartite matching (@sec:overview and @sec:engines);
+(ii) we formalize seven correctness invariants protecting witness integrity across fallbacks, bit-packed SIMD updates, exact sub-procedures, and deadlines, backed by regression, stress, enumeration, and step-level replay checks (@sec:invariants);
+(iii) we evaluate frozen #fox (`2d28777`) across 121 #np graphs via 2,420 timed one-second trials (plus 30 separate native #amc trials) against saved #numvc, #fastw, and #amc baselines (`docs/results.csv`, `docs/trials.csv`; @sec:method and @sec:compare);
+(iv) we isolate which structural choices measurably help via 1,440 single-change ablation trials and 510 label-shuffle trials (`docs/frontier.csv`), and compare #fox at 1.0~s and 10.0~s against LibMVC-#numvc, Rosin's ULSA, and our reimplementation of published ULSA+ repair operators across the 17 selected missed graphs (`paper/data/compare.csv`; @sec:ablate and @sec:compare10); and
+(v) we validate our default Rust 2024 port against the frozen C++23 reference across 2,420 matched one-second pairs at 1, 4, 8, and 16 workers on a 16-core host, reaching 118 of 121 targets in one second while documenting two negative grouped-search experiments (`bench/rust/validation/`; @sec:rust).
 
 = Problem Setting and System Overview <sec:overview>
 Let $G = (V, E)$ be a simple undirected graph with $n = |V|$ vertices and $m = |E|$ edges.
@@ -204,7 +173,7 @@ Whenever #fox outputs a candidate clique $C$, an external verifier checks in $O(
     boxnode((7.9, -0.25), 10.2, 1.05, [Shared `Incumbent` and Witness Output], [Verified 1-indexed JSON (`status:"heuristic"`, `value`, `vertices`)], fillcol: luma(246))
   }),
   kind: image,
-  caption: [Architecture and dispatch pipeline of #fox (`2d28777`). Zero-copy parsing computes graph statistics and invokes bounded structural detectors (shaded) to route each graph to one of five execution plans. The dashed path shows the safe fallback from grouped search to general search when a partition assignment triggers the step-2,048 guard.],
+  caption: [Architecture and dispatch pipeline of #fox. Zero-copy parsing computes graph statistics and invokes bounded structural detectors (shaded) to route each graph to one of five execution plans. The dashed path shows the safe fallback from grouped search to general search when a partition assignment triggers the step-2,048 guard.],
 ) <fig:arch>
 
 @fig:arch summarizes the #fox architecture.
@@ -219,13 +188,12 @@ Because $n = 1534 <= 4096$ and $rho >= 0.50$, `Groups::detect` checks whether $G
 In `docs/trials.csv`, seed 101 returns this verified 59-clique in 0.2296~s after marking the incumbent solved.
 
 By contrast, on the planted-clique graph `brock800_4` ($n = 800$, $m = "207,643"$, $rho = 0.650$), neither Steiner triples nor a uniform independent-set partition exists.
-// Accordingly, #fox calls `overlap_rank` with a cutoff of one-eighth of the remaining budget, ranks vertices by concentrated two-hop neighborhood overlap, and dispatches `plan=bit-pls`.
 Accordingly, #fox calls `overlap_rank` with a cutoff of one-eighth of the remaining budget, ranks vertices with anomalously low common-neighbor overlap relative to neighbor degrees first, and dispatches `plan=bit-pls`.
 In `docs/trials.csv`, seed 101 returns the verified 26-clique `[8,17,112,...,714]` (abbreviated from 26 vertices) in 1.0040~s, matching the target 26 across all five archived seeds.
-On dense graphs that trigger none of the structural detectors (e.g., `C1000.9` with $n = 1000$, $m = "450,079"$, $rho = 0.901$), the dispatcher bypasses swap search and routes directly to `plan=dense-repair`.
+On dense graphs without these patterns (e.g., `C1000.9` with $n = 1000$, $m = "450,079"$, $rho = 0.901$), #fox bypasses swap search and selects `plan=dense-repair`.
 
 = Structure-Aware Search Engines <sec:engines>
-@alg:dispatch formalizes the top-level dispatch and worker execution in `cliquefox/cliquefox.cpp` (`2d28777`).
+@alg:dispatch formalizes the top-level dispatch and worker execution shared by frozen C++ `2d28777` (preserved in `legacy/cliquefox/cliquefox.cpp` at `e233438`) and the current Rust implementation (`src/main.rs`).
 Given a DIMACS file, wall-clock budget $T$, seed $s$, and thread count $p$, #fox ingests the graph and computes degree statistics (lines 1--4).
 In automatic mode, it runs three bounded structural detectors in priority order (lines 5--9): Steiner-triple reduction (`triples`), independent-group partition recovery (`grouped`), and two-hop overlap ranking (`overlap_rank`).
 If no detector fires on a medium-density regular graph with at most 300,000 complement edges, lines 10--11 promote the instance into `hybrid-repair` so CSR repair complements bit-parallel swaps.
@@ -263,12 +231,10 @@ Each worker $i$ then runs its assigned sub-engine under the shared `Incumbent` a
     ],
   ),
   kind: "algorithm",
-  caption: [Top-level structure-aware dispatch and portfolio execution in #fox (`2d28777`). Structural detection runs once before launching workers (lines 5--11), and each worker executes its assigned sub-engine under a shared deadline and incumbent (lines 12--20).],
+  caption: [Top-level structure-aware dispatch and portfolio execution in #fox. Structural detection runs once before launching workers (lines 5--11), and each worker executes its assigned sub-engine under a shared deadline and incumbent (lines 12--20).],
 ) <alg:dispatch>
 
 == Zero-Copy DIMACS Ingestion and Profiling <sec:detect>
-// Baseline `e311c42` parsed DIMACS files line by line via `std::ifstream`.
-// In `2d28777`, we map regular files directly with `mmap` and parse bytes in a single pass with zero dynamic string allocations.
 To avoid line-by-line stream parsing overhead on dense multi-million-edge DIMACS files, #fox maps regular files directly with `mmap` and parses bytes in a single pass with zero dynamic string allocations.
 When the input is a named pipe or non-seekable FIFO, #fox falls back to buffered `FILE*` streaming.
 The parser accepts both `p edge` and `p col` headers, builds a packed 64-bit adjacency bitset matrix (`edges[u * words + (v >> 6)]`), and accumulates exact vertex degrees on the fly.
@@ -285,7 +251,6 @@ Thus, finding a clique of size $c$ in $G$ is equivalent to finding a conflict-fr
 
 #paragraph[Partition detection][
 `Groups::detect` first checks whether consecutive blocks of vertices in $G$ form independent sets of uniform width $d in [4, min(64, floor(n / 8))]$ satisfying $d divides n$ and $c = n / d <= 128$.
-// If vertices have been permuted, we run up to five randomized passes of `recover()`, greedily growing independent groups in $G$ from unselected vertices and verifying uniform width $d$.
 If vertices have been permuted, we run up to five deterministic passes of `recover()` using rotated starting word offsets (`attempt * graph.words / 5`), greedily growing independent groups in $G$ from unselected vertices and verifying uniform width $d$.
 To distinguish CSP encodings from complete multipartite graphs or overly dense conflict structures, the detector requires inter-group nonedges (`links > 0`) and a bounded group-conflict density $3 dot "links" <= 2 c (c - 1)$.
 ]
@@ -301,7 +266,6 @@ Because $c <= 128$, we store `cost` in a contiguous L1-cache-resident array (`co
 On AVX2/BMI2 hosts, we select among three packed SIMD layouts based on group width $d$ and maximum group conflict degree `max_deg`:
 (i) `vec_mode = 0` ($d <= 32$) stores 32-byte 8-bit lanes and updates a neighbor group in one `_mm256_add_epi8` or `_mm256_sub_epi8` instruction;
 (ii) `vec_mode = 1` ($32 < d <= 40$ and `max_deg <= 62`) packs 40 6-bit lanes into 32 bytes (four 64-bit words of 10 lanes each), using BMI2 `_pext_u64` and precomputed `lane_idx`/`lane_bit` tables to stay inside 4~KB of L1 cache; and
-// (iii) `vec_mode = 2` ($d > 40$, `max_deg > 62`, or without BMI2) uses 64-byte 8-bit lanes with two 256-bit SIMD operations.
 (iii) `vec_mode = 2` ($d > 40$, or $d > 32$ when `max_deg > 62` or BMI2 is unavailable) uses 64-byte 8-bit lanes with two 256-bit SIMD operations.
 Without AVX2, a portable scalar loop executes identical semantics.
 In `vec_mode = 1`, checking whether any 6-bit lane reaches 32 (`v_hb6`) triggers a scalar tie-scan fallback, while our guard `max_deg <= 62` guarantees that $c + "new_v" <= 63 < 64$ cannot overflow into an adjacent 6-bit lane.
@@ -333,16 +297,12 @@ To sample zero-penalty candidates without scanning arrays, we maintain a `zero_p
 When $C_0$ becomes empty, `bit_pls` performs plateau swaps from $C_1$ and runs an exact 2-for-1 check whenever $2 <= |C_1| <= 96$, detecting any adjacent pair in $C_1$ sharing the same single non-neighbor in $C$ and growing $|C|$ by one.
 
 Search phases cycle across four selection criteria (`Overlap`, `SubDegree`, `Penalty`, and `Random`), paired with plateau-adaptive restarts and a tournament-8 minimum-penalty forced-add perturbation.
-// To expose camouflaged planted cliques on regular graphs (e.g., `brock`, with $128 <= n <= 2048$, $0.40 <= rho <= 0.80$, and $"cv" < 0.20$), `overlap_rank` computes two-hop common-neighbor intersection scores via bitwise population counts under a strict $T / 8$ cutoff.
-// If positive excess overlap emerges before the cutoff, the `Overlap` phase prioritizes top-ranked vertices during clique growth.
 To expose camouflaged planted cliques on regular graphs (e.g., `brock`, with $128 <= n <= 2048$, $0.40 <= rho <= 0.80$, and $"cv" < 0.20$), `overlap_rank` scores each vertex $u$ by its mean common-neighbor count minus the mean degree of its neighbors relative to $n$, computed via bitwise population counts under a cutoff of one-eighth of the remaining wall-clock budget.
 If the cutoff expires or the sum of vertex scores is strictly positive, `overlap_rank` discards the ranking and returns empty; otherwise it sorts scores ascending so vertices with anomalously low external overlap receive the lowest ranks, and `Overlap`-phase growth selects vertices maximizing random noise minus rank.
 We enforce two additional guards in `2d28777`: if $|C_"best"|$ reaches the graph's degree upper bound (`deg_bound`), `bit_pls` exits early without entering `repair_csr`; and whenever a worker adopts a larger clique from `shared_`, it immediately runs `rebuild_available(); continue;` to expand the imported clique before restarting.
 
 == Flat-CSR Weighted Repair and Exact Bipartite Matching <sec:repair>
 Dense graphs ($n <= 4096$) have small complements $overline(G)$, making minimum vertex cover local search in $overline(G)$ (equivalently maximum independent set repair) an effective alternative to clique-side bitset swaps~@numvc.
-// In `e311c42`, complement adjacency lived in `std::vector<std::vector<Link>>`.
-// In `2d28777`, we flatten $overline(G)$ into a Compressed Sparse Row (CSR) layout storing `uint16_t` neighbor IDs (`nbr_v`), `int` edge IDs (`nbr_e`), and `int32_t` edge weights (`weight`).
 To avoid pointer chasing across nested adjacency vectors during complement traversal, we flatten $overline(G)$ into a Compressed Sparse Row (CSR) layout storing `uint16_t` neighbor IDs (`nbr_v`), `int` edge IDs (`nbr_e`), and `int32_t` edge weights (`weight`).
 If $m_"comp" = 0$, the graph is $K_n$, so `repair_csr` records all $n$ vertices, calls `mark_solved()`, and exits immediately.
 
@@ -366,13 +326,12 @@ Whenever `active.empty()` holds (a feasible clique), `repair_csr` saves any impr
 ]
 
 == Parallel Portfolio Coordination <sec:parallel>
-Our parallel coordinator (`cliquefox/parallel.hpp`) synchronizes workers through a lock-minimized `Incumbent` (combining an atomic best-size fast path with a mutex-protected witness and `solved_` flag) and an `Exchange` channel.
+Our parallel coordinator (`legacy/cliquefox/parallel.hpp` in C++, `src/parallel.rs` in Rust) synchronizes workers through a lock-minimized `Incumbent` (combining an atomic best-size fast path with a mutex-protected witness and `solved_` flag) and an `Exchange` channel.
 Workers use indexed stagnation patience ($2 dot i$ on worker $i$, and unbounded patience on worker 0 so the lead worker is never interrupted by imports).
 In multi-worker automatic mode outside `grouped` and `triples`, we reserve the final worker as a `fresh` worker running isolated `bit_pls` without importing incumbents.
 For `hybrid-repair`, `repair_worker` assigns `repair_csr` when $p = 1$, when $p = 2$ in automatic mode, or when $i = 1$ or $i equiv 2 mod 4$.
 Optional `--diagnostics` output emits decile-sampled JSON traces (10%--90% of wall-clock budget) on stderr without changing stdout JSON.
-// All archived results in @sec:results use a single worker (`--threads 1`); multi-worker evaluations are ongoing separately and are excluded here.
-Our primary 121-graph benchmarks and hard-instance comparisons use a single worker (`--threads 1`); we also report completed 30-seed one-second scaling and four-worker ablation blocks from `docs/frontier.csv` in @sec:ablate.
+Our external baseline comparisons use a single worker (`--threads 1`); we evaluate multi-worker scaling in 30-seed blocks on three hard graphs in @sec:ablate and across all 121 graphs at 1, 4, 8, and 16 workers in @sec:rust.
 
 = Correctness Invariants and Verification <sec:invariants>
 Combining structural detectors, bit-packed SIMD updates, and tight deadlines can introduce subtle soundness bugs, e.g., returning a subset missing one edge, overflowing a narrow counter, or truncating an exact reduction.
@@ -397,36 +356,30 @@ Second, in `repair_csr`, checking the periodic wall-clock deadline prior to reco
     [Bit-PLS imports], [Explore imported cliques before restarting], [`rebuild_available(); continue;` on adopt; stop on `best_.size() == deg_bound`],
     botrule,
   ),
-  caption: [Seven correctness invariants enforced in #fox (`2d28777`). Core invariants are exercised by `cliquefox/test_cliquefox.py` and standalone audit checks across multiple compiler and SIMD builds.],
+  caption: [Seven correctness invariants enforced in #fox (`2d28777` and the current Rust solver). Core invariants are exercised by `tests/test_cliquefox.py`, Rust unit tests, and standalone stress and enumeration checks across multiple compiler and SIMD builds.],
 ) <tab:invariants>
 
-@tab:invariants summarizes the seven invariants we enforce in frozen `2d28777`.
-We pair manual code auditing with the 16-test regression suite shipped with `2d28777` (`cliquefox/test_cliquefox.py`, executed via `make -C cliquefox test`), which we ran across four build configurations: GCC native, AVX2 without BMI2, scalar (no AVX2/BMI2), and Clang with AddressSanitizer and UndefinedBehaviorSanitizer.
-Twelve of those 16 tests run with `--diagnostics` and verify both stdout JSON witnesses and every worker's swap-phase sample against the input edge set; the remaining four tests run without `--diagnostics` to verify non-seekable FIFO streaming, malformed DIMACS rejection, declared-versus-read edge warnings, and early degree-bound termination.
+@tab:invariants summarizes the seven invariants we enforce in frozen `2d28777` and preserve in the Rust port.
+We pair manual code auditing with the 16-test regression suite originally shipped with `2d28777` (now expanded to 19 shared CLI tests in `tests/test_cliquefox.py`, executed via `make test` for Rust and `make test-reference` for C++), which we ran across GCC native, AVX2 without BMI2, scalar, and Clang ASan/UBSan builds.
+Twelve of the original 16 tests run with `--diagnostics` and verify both stdout JSON witnesses and every worker's swap-phase sample against the input edge set; the remaining tests verify non-seekable FIFO streaming, malformed DIMACS rejection, declared-versus-read edge warnings, early degree-bound termination, option bounds, and zero-budget fallback.
 Specifically, `test_cliquefox.py` covers 64-bit word boundaries ($n in {0, 1, 63, 64, 65, 127, 128, 129}$), grouped widths across all three SIMD modes ($d in {4, 15, 23, 32, 33, 40, 41, 64}$), shuffled partitions, infeasible fallback on $K_{16,16,16}$, Steiner-triple reduction and violation fallback, a 65-vertex double-star bipartite complement, a 513-vertex sparse odd-cycle complement, two-worker hybrid assignment, and worker roles.
 A separate standalone check outside `test_cliquefox.py` also verified a 4,096-vertex odd-cycle complement (returning 4,094).
-In addition, all 2,450 archived rows in `docs/trials.csv` and all witness-bearing records in `docs/frontier.jsonl` and `paper/data/compare-10s.jsonl` store explicit 1-indexed vertex lists and input SHA-256 hashes so reported clique sizes are externally verifiable.
 
-// #paragraph[Zero-budget deadline fallback in follow-up commit `71308f6`][
-// During our 510-trial label-shuffle experiment (@sec:ablate), one shuffled `frb100-40` trial (seed `410097`, permutation 2) failed to recover groups, entered dense repair with no budget remaining, and returned a singleton under frozen `2d28777`.
-// To prevent trivial singleton outputs when preprocessing consumes the entire budget, follow-up commit `71308f6` adds a bounded descending-degree greedy pass (for $n <= 4096$) whenever a non-fresh repair worker starts at or past its deadline with an empty `best_`, together with a 17th unit test (`test_expired_budget`), raising the current repository suite to 17 tests.
-// On a zero-second regression test (`docs/deadline.jsonl`) using that same shuffled `frb100-40` input, `71308f6` returns 71 vertices versus 1 for `2d28777`; across all 121 original inputs at zero seconds, `71308f6` returns a larger clique on 98 graphs and ties on 23 (note that this fallback can finish slightly after the deadline).
-// To keep comparisons clean and consistent, every benchmark table in @sec:results evaluates frozen `2d28777`.
-// ]
+To validate the Rust implementation (`src/`) against the frozen C++23 reference (`e233438`), we add four automated checks beyond the shared CLI suite and eight Rust unit tests.
+First, step-level replay (`bench/rust/replay.py`, `bench/rust/replay.csv`) instruments temporary copies of both solvers across all 121 #np graphs and two seeds (242 runs) under fixed step limits, confirming identical selected plans, 64-bit move-history fingerprints, final RNG states, improving cliques, and final results in all 242 pairs.
+Second, stress testing (`bench/rust/stress.py`) checks 1,000 random graphs and 1,000 malformed inputs across all five search modes and 1, 2, 4, 8, and 16 workers on both solvers, including native, portable, and assertion-plus-overflow-checked Rust builds.
+Third, exact enumeration (`bench/rust/small.py`) checks optimality on all 1,024 labeled five-vertex graphs and 512 bipartite-complement 12-vertex graphs.
+Fourth, sustained 60--300~s endurance runs on six graphs covering all five plans and Valgrind Memcheck on `-C target-cpu=x86-64-v3` (five four-worker runs) found zero witness violations, zero memory errors, and zero definite or indirect leaks.
+In addition, all archived rows in `docs/trials.csv`, `docs/frontier.jsonl`, `paper/data/compare-10s.jsonl`, and `bench/rust/validation/` store explicit 1-indexed vertex lists and input SHA-256 hashes so every reported clique size is externally verifiable.
 
 = Experimental Methodology <sec:method>
-// We evaluate frozen #fox `2d28777` strictly from complete, archived CSV and JSONL logs (`docs/audit.csv`, `docs/results.csv`, `docs/trials.csv`, `docs/frontier.csv`, `bench/FRONTIER.md`, and `paper/data/compare.csv`).
-We evaluate frozen #fox `2d28777` strictly from complete, archived CSV and JSONL logs (`docs/results.csv`, `docs/trials.csv`, `docs/frontier.csv`, `bench/FRONTIER.md`, and `paper/data/compare.csv`).
+We evaluate #fox strictly from complete, archived CSV and JSONL logs: frozen C++ `2d28777` in `docs/results.csv`, `docs/trials.csv`, `docs/frontier.csv`, and `paper/data/compare.csv`, and the Rust 2024 default solver versus the frozen C++23 reference (`e233438`) in `bench/rust/validation/`.
 We exclude all unfinished longer-horizon sweeps (60~s--1,800~s) from our tables and claims.
-// Our evaluation answers four concrete research questions:
-// - *RQ1 (Revision evolution)*: How much does frozen `2d28777` improve over baseline `e311c42` across all 121 #np graphs under paired one-second trials (@sec:audit)?
-// - *RQ2 (Broad one-second comparison)*: How does `2d28777` compare against saved #numvc, #fastw, and #amc runs across all 121 graphs at 1.0~s (@sec:compare)?
-// - *RQ3 (Structural ablations and label sensitivity)*: Which structural detectors, SIMD layouts, and local-search operators measurably affect solution size or runtime, and how sensitive is partition recovery to vertex relabeling (@sec:ablate)?
-// - *RQ4 (Selected hard-instance comparison at 1.0~s and 10.0~s)*: On the 17 graphs missed by median at 1.0~s, how does `2d28777` perform at 1.0~s and 10.0~s against LibMVC-#numvc, Rosin's ULSA, and our reimplementation of published ULSA+ repair operators, and which instances remain missed (@sec:compare10)?
-Our evaluation answers three concrete research questions:
+Our evaluation answers four concrete research questions:
 - *RQ1 (Broad one-second comparison)*: How does #fox (`2d28777`) compare against saved #numvc, #fastw, and #amc runs across all 121 #np graphs at 1.0~s (@sec:compare)?
 - *RQ2 (Structural ablations and label sensitivity)*: Which structural detectors, SIMD layouts, and local-search operators measurably affect solution size or runtime, and how sensitive is partition recovery to vertex relabeling (@sec:ablate)?
 - *RQ3 (Selected hard-instance comparison at 1.0~s and 10.0~s)*: On the 17 graphs missed by median at 1.0~s, how does #fox perform at 1.0~s and 10.0~s against LibMVC-#numvc, Rosin's ULSA, and our reimplementation of published ULSA+ repair operators, and which instances remain missed (@sec:compare10)?
+- *RQ4 (Rust implementation and multi-worker scaling)*: How does our default Rust solver compare to the frozen C++23 reference across 1, 4, 8, and 16 workers on all 121 graphs at 1.0~s, and which instances remain missed at 16 workers (@sec:rust)?
 
 #paragraph[Benchmark corpus][
 Our corpus contains 121 unweighted graphs from #np~@npbench covering 13 DIMACS~@dimacs and BHOSLIB~@bhos families: `frb` (41 graphs, including `frb100-40`~@frb), `p_hat` (15), `brock` (12), `san` (11), `C` (7), `c-fat` (7), `hamming` (6), `gen` (5), `MANN_a` (4), `johnson` (4), `sanr` (4), `keller` (3), and `DSJC` (2).
@@ -435,32 +388,26 @@ In #np's reference metadata, 73 targets are proven optima, 40 are author-reporte
 ]
 
 #paragraph[Archived datasets and protocol][
-// We organize our evidence into four separate archived datasets so paired revisions, saved baselines, single-change ablations, and selected-miss follow-ups remain distinct:
-// (i) *Paired revision audit (`docs/audit.csv`)* compares `2d28777` directly against baseline `e311c42` across all 121 graphs under a 1.0~s wall-clock limit and one worker (`--threads 1`) over three fresh seeds (`92133, 92137, 92141`; 363 paired trials), followed by a 12-seed retest (`99441..99485`, step 4; 24 paired trials) on the two graphs (`C2000.9` and `keller6`) that showed any single-trial loss.
-We organize our evidence into three separate archived datasets so saved baselines, single-change ablations, and selected-miss follow-ups remain distinct:
+We organize our evidence into four separate archived datasets so saved baselines, single-change ablations, selected-miss follow-ups, and multi-worker Rust validation remain distinct:
 (i) *Refreshed four-solver benchmark (`docs/results.csv`, `docs/trials.csv`)* comprises 2,420 timed one-second trials—121 graphs $times$ 5 seeds (`101..105`) $times$ 4 solvers (#fox `2d28777`, #numvc, #fastw, and #amc; 605 trials each)—on an Intel Core i7-13700 pinned to performance cores `0,2,4,6,8,10,12,14`, plus 30 separate uninstrumented 25-stage `native` #amc trials on six `brock` graphs (2,450 verified witness rows total).
 (ii) *Frontier ablations, label shuffle, and worker scaling (`docs/frontier.csv`, `docs/frontier.jsonl`)* run complete 30-seed blocks (base seeds starting at `410001`, step 8) at 1.0~s using frozen `2d28777` and single-change builds (`bench/ablate.py`): 1,440 ablation trials across 12 targeted graphs, 510 vertex-permutation trials across the 17 missed graphs (five random permutations $times$ six seeds each, inverting each permutation before checking witnesses), and 360 scaling trials at 1, 2, 4, and 8 workers on `keller6`, `C2000.9`, and `frb100-40`.
 (iii) *Selected-miss 1.0~s and 10.0~s comparison (`paper/data/compare.csv`, 124 summary rows)* evaluates the 17 graphs where `2d28777` missed the reference target by median in `docs/results.csv` (14 `frb` graphs plus `C2000.9`, `C4000.5`, and `keller6`) over 30 seeds at both 1.0~s (raw records in `docs/frontier.jsonl`) and 10.0~s (raw records in `paper/data/compare-10s.jsonl`), pinned to CPUs 16--23 on the same Intel Core i7-13700 host.
+(iv) *Matched Rust-versus-C++ multi-worker validation (`bench/rust/validation/w{1,4,8,16}/`)* runs 2,420 paired one-second trials across all 121 graphs, four worker counts (1, 4, 8, and 16), and five disjoint base seeds (`910001, 910033, 910065, 910097, 910129`; worker $i$ receives `base + i`) on an Intel Core i9-12900KF (eight performance and eight efficiency cores).
+Each pair compares the Rust solver (`0d34968`, Rust 1.101.0 native release) against the frozen C++23 reference (`e233438`, GCC 14.2.0 `-O3 -march=native`) sequentially in randomized order on identical pinned cores, while concurrent pairs occupy disjoint cores.
 ]
 
 #paragraph[Baselines and shared-host disclosure][
-// In the 121-graph suite, we compare #fox against three saved open-source heuristics: #numvc~@numvc (dynamic weighted minimum vertex cover local search on $overline(G)$), #fastw 2.0~@fast (a maximum-weight clique heuristic targeting massive sparse graphs, run with unit weights and sampling parameters 4 and 64), and #amc~@amc (ant colony optimization, checkpointed at 1.0~s in the main suite and also run natively for 25 stages on six `brock` graphs).
 In the 121-graph suite, we compare #fox against three saved open-source heuristics: #numvc~@numvc (dynamic weighted minimum vertex cover local search on $overline(G)$), #fastw 2.0~@fast (a maximum-weight clique heuristic targeting massive sparse graphs, run with unit weights and sampling parameters 4 and 64), and #amc~@asmc @amc, a historical ant-based optimization (ABO) baseline extending the sequential distributed-ants algorithm ASMC~@asmc (explicitly distinguished from ant colony optimization in~@amc).
 In our harness (`bench/compare.py`), #amc is compiled without `-fopenmp` and executed on a single CPU with a 1.0~s checkpoint (with 30 uninstrumented 25-stage `native` runs on six `brock` graphs kept separate); this setup therefore evaluates #amc as a historical single-worker baseline and is not a test of parallel scaling or modern ant-based methods.
 In the 17-graph follow-up (`paper/data/compare.csv`), we compare #fox against LibMVC-#numvc~@libmvc (commit `cbcbd53c434b0de096f26b9e91812439ae35f304`, June 14, 2022, patched from `try_step = 100000` to `100` so time checks fire frequently, retaining only improvements observed before the deadline) on all 17 graphs; on the 14 `frb` graphs we additionally run Rosin's original ULSA executable~@rosin and `plus`, our own reimplementation of the additional repair operators described in `arXiv:2609.02804`~@frb (we have not tested the authors' ULSA+ binary).
 Note an important structural asymmetry: Rosin's ULSA and `plus` receive the explicit CSP domain partition as input and return only complete conflict-free assignments (a blank median means some trials returned no witness), whereas #fox infers groups directly from DIMACS edges and can return partial cliques.
 Every solver is charged file reading inside the requested budget, while graph normalization and complement precomputation occur in advance for complement-side solvers.
-// All `2d28777` refreshes, paired audits, ablations, and follow-up comparisons ran on a *shared* Intel Core i7-13700 host with concurrent background activity; in `docs/results.csv` and `docs/trials.csv`, only the #fox rows were refreshed for `2d28777` against earlier saved competitor rows on the same machine, and seeds repeat across solvers and graphs in the 30-seed blocks.
 All `2d28777` runs, ablations, and follow-up comparisons ran on a *shared* Intel Core i7-13700 host with concurrent background activity; in `docs/results.csv` and `docs/trials.csv`, only the #fox rows were refreshed for `2d28777` against earlier saved competitor rows on the same machine, and seeds repeat across solvers and graphs in the 30-seed blocks.
 We therefore treat measurements as exploratory empirical evidence, emphasizing large-margin differences, target-hit counts, and ablations rather than small single-vertex shifts.
 ]
 
 = Experimental Results <sec:results>
-// We answer `RQ1` through `RQ4` in order: paired revision evolution (@sec:audit), four-solver 1.0~s comparison (@sec:compare), single-change ablations and label sensitivity (@sec:ablate), and 1.0~s versus 10.0~s hard-instance comparison (@sec:compare10).
-We answer `RQ1` through `RQ3` in order: four-solver 1.0~s comparison across all 121 graphs (@sec:compare), single-change ablations and label sensitivity (@sec:ablate), and 1.0~s versus 10.0~s hard-instance comparison (@sec:compare10).
-
-// == RQ1: Revision Audit (`2d28777` versus `e311c42`) <sec:audit>
-// (Dropped internal-commit comparison so evaluation focuses on external baselines and single-change ablations.)
+We answer `RQ1` through `RQ4` in order: four-solver 1.0~s comparison across all 121 graphs (@sec:compare), single-change ablations and label sensitivity (@sec:ablate), 1.0~s versus 10.0~s hard-instance comparison (@sec:compare10), and the matched Rust-versus-C++ multi-worker study (@sec:rust).
 
 == RQ1: Four-Solver Comparison on 121 Benchmarks <sec:compare>
 We next compare #fox (`2d28777`) against saved #numvc, #fastw, and #amc runs across the five-seed, 121-graph dataset (`docs/results.csv`, `docs/trials.csv`).
@@ -629,8 +576,6 @@ In both cases, #numvc achieves higher one-second medians in the saved logs.
 
 Two competitor-specific points also contextualize @tab:aggregate and @tab:families.
 First, #fastw 2.0 targets massive sparse networks with millions of vertices~@fast, so dense DIMACS and BHOSLIB graphs with unit weights lie outside its primary domain.
-// Second, #amc's 1.0~s checkpoint interrupts its multi-stage ant schedule on larger instances.
-// To check whether truncation alone explains #amc's gap on `brock`, we examine the 30 `native` uninstrumented 25-stage #amc runs in `docs/trials.csv` (five seeds each on six `brock` graphs): #amc reaches medians 19, 10, 23, 23, 18, and 18 on `brock200_1`, `brock200_2`, `brock400_1`, `brock400_2`, `brock800_1`, and `brock800_2` (taking up to 5.08~s), whereas #fox finds the proven optima 21, 12, 27, 29, 23, and 24 within 1.0~s on every seed.
 Second, #amc is included as a historical ABO baseline~@asmc @amc compiled without `-fopenmp` on one CPU (`bench/compare.py`), and the 1.0~s limit heavily truncates its 25-stage schedule: in `docs/trials.csv`, 312 of 605 timed #amc trials completed fewer than 25 stages, including 154 trials with `stages = 0` that reported only the initial greedy checkpoint.
 Separately, all 30 uninstrumented `native` #amc runs on six `brock` graphs (five seeds each) completed all 25 stages, reaching medians 19, 10, 23, 23, 18, and 18 on `brock200_1`, `brock200_2`, `brock400_1`, `brock400_2`, `brock800_1`, and `brock800_2` (taking up to 5.08~s) versus #fox's 21, 12, 27, 29, 23, and 24 within 1.0~s; neither timed nor native single-worker runs evaluate #amc's shared-memory parallelism or modern ant-based algorithms.
 ]
@@ -687,8 +632,6 @@ Four empirical lessons emerge from @tab:ablate:
 - *Neutral or small-effect components at 1.0~s*: Disabling exact small-cover extraction (`nocover`) or two-step terminal rescue (`norescue`) produced identical medians and hit counts on all three tested `frb` graphs.
   Disabling CSR repair (`norepair`) lowered `C2000.9` from 75 to 74 and left `keller6` unchanged at median 55 (1 worker).
   In four-worker ablations (`docs/frontier.csv`, 1.0~s), disabling incumbent sharing (`noshare`) or fresh-worker reservation (`nofresh`) yielded tiny or neutral shifts (`C2000.9`: baseline 75.0, `nofresh` 75.5, `noshare` 75.0; `keller6`: all median 56.0 with 1, 0, and 1 hit; `brock800_1`: all 30 hits, median 23).
-// - *Label invariance (`shuffle`) and worker scaling (`scale`)*: Across five random vertex permutations $times$ six seeds on the 14 `frb` misses (`docs/frontier.csv`), shuffled inputs matched original labels in aggregate at 50 of 420 target hits (with per-graph variation and one shuffled `frb100-40` seed `410097` permutation 2 falling back to dense repair and returning size 1, which motivated commit `71308f6`).
-// - *Label sensitivity (`shuffle`) and worker scaling (`scale`)*: Across five random vertex permutations $times$ six seeds on the 14 `frb` misses (`docs/frontier.csv`), shuffled inputs matched original labels in aggregate at 50 of 420 target hits, though individual graph outcomes varied and one shuffled `frb100-40` trial (seed `410097`, permutation 2) fell back to dense repair and returned size 1, motivating commit `71308f6`.
 - *Label sensitivity (`shuffle`) and worker scaling (`scale`)*: Across five random vertex permutations $times$ six seeds on the 14 `frb` misses (`docs/frontier.csv`), shuffled inputs matched original labels in aggregate at 50 of 420 target hits, though individual graph outcomes varied and one shuffled `frb100-40` trial (seed `410097`, permutation 2) fell back to dense repair with no budget remaining and returned size 1 (archived as observed).
   Across 1, 2, 4, and 8 workers at 1.0~s (`scale`), medians shifted modestly: 55, 55, 56, and 56 on `keller6`; 75 throughout on `C2000.9`; and 95, 95.5, 96, and 96 on `frb100-40`.
 
@@ -736,21 +679,55 @@ On `C4000.5`, LibMVC-#numvc spent the entire second initializing on all 30 trial
 Across the 14 `frb` graphs (420 trials total), #fox records 50 target hits at 1.0~s versus 33 for Rosin's ULSA, 24 for `plus`, and 0 for LibMVC-#numvc.
 
 Extending the budget to 10.0~s sharpens both the strengths and the remaining ceiling of each solver:
-// - *`keller6` and `C4000.5` resolved; `C2000.9` tied*: Both #fox and LibMVC-#numvc reach the target 59 on `keller6` in all 30 of 30 trials (median 59), eliminating the one-second `keller6` gap at ten seconds.
 - *`keller6` and `C4000.5` resolved; `C2000.9` tied*: Both #fox and LibMVC-#numvc reach the target 59 on `keller6` in all 30 of 30 trials (median 59), after tying at median 55 at one second.
   On `C4000.5`, #fox reaches the proven optimum 18 in 22 of 30 trials (median 18), while LibMVC-#numvc finishes initialization and reaches median 17 (0 hits).
   On `C2000.9`, both solvers tie at median 77 (0 hits against lower bound 80).
-// - *14 `frb` misses at 10.0~s*: Total target hits out of 420 trials climb to 215 for #fox (6 of 14 graphs solved by median), 176 for `plus` (1 median), 160 for Rosin's ULSA (1 median), and 9 for LibMVC-#numvc (0 medians).
 - *14 `frb` misses at 10.0~s*: Total target hits out of 420 trials climb to 215 for #fox (6 of 14 graphs solved by median), 176 for `plus`, 160 for Rosin's ULSA, and 9 for LibMVC-#numvc (0 medians); because ULSA and `plus` return only complete assignments, we report their total hit counts (four graphs each exceed 15 hits, and one graph reaches 30 of 30).
   On `frb56-25-3`, #fox, ULSA, and `plus` all reach target 56 in 30 of 30 runs.
 - *Remaining misses and limits*: Even at 10.0~s, #fox still misses the target by median on 9 of the 17 graphs (`C2000.9`, `frb100-40`, and seven `frb50`--`frb59` instances), and none of the four solvers finds a size-100 clique on `frb100-40` in 30 ten-second trials (#fox median 96, LibMVC-#numvc median 93).
   Because these 17 graphs were selected specifically as one-second misses and ran on a shared host with repeated seeds across solvers, these counts characterize behavior on hard misses rather than a full-corpus gain, and `plus` reflects our own operator implementation rather than the authors' ULSA+ code~@frb.
 
+== RQ4: Rust Implementation and Multi-Worker Scaling <sec:rust>
+To evaluate both our dependency-free Rust 2024 default solver (`src/`) and parallel portfolio scaling across the full 121-graph corpus, @tab:rust summarizes all 2,420 matched one-second pairs (`bench/rust/validation/w{1,4,8,16}/summary.csv`) on the 16-core Intel Core i9-12900KF host.
+Every pair runs the Rust solver and the frozen C++23 reference (`e233438`) in randomized order on identical pinned cores with the same graph, base seed, and one-second budget (including input reading).
+We count a target hit at the first trace event reaching the #np target within 1.0~s, charging each miss 1,000~ms in the mean time to target.
+The verifier checked all 4,840 final answers and 103,634 improving cliques against the normalized graphs.
+
+#figure(
+  placement: auto,
+  table(
+    columns: (0.62fr, 0.92fr, 0.92fr, 1.06fr, 1.06fr, 0.95fr, 0.92fr),
+    align: (right, right, right, right, right, right, right),
+    toprule,
+    [Workers], [Once \ (C++ / Rust)], [Majority \ (C++ / Rust)], [Hits / 605 \ (C++ / Rust)], [Mean ms \ (C++ / Rust)], [Rust faster \ / both], [Med. ratio \ (R / C)],
+    midrule,
+    [1], [109 / *110*], [104 / 104], [521 / *523*], [186.9 / *183.4*], [480 / 521], [0.833],
+    [4], [112 / 112], [108 / 108], [*542* / 541], [146.8 / *144.7*], [517 / 541], [0.806],
+    [8], [117 / 117], [111 / 111], [554 / *556*], [121.8 / *118.2*], [508 / 554], [0.831],
+    [16], [118 / 118], [*113* / 112], [567 / *568*], [106.3 / *101.5*], [507 / 565], [0.824],
+    midrule,
+    [*Total*], [--], [--], [2,184 / *2,188*], [140.5 / *136.9*], [2,012 / 2,181], [*0.823*],
+    botrule,
+  ),
+  caption: [Matched one-second comparison of the frozen C++23 reference (`e233438`) and the Rust 2024 solver (`0d34968`) across 121 #np graphs and five disjoint base seeds (`bench/rust/validation/`, 605 pairs per worker count, Intel Core i9-12900KF). Rust matches C++ in target coverage while reducing median time to target by 17.7% among shared hits; 16 workers reach 118 of 121 targets in one second.],
+) <tab:rust>
+
+Three findings stand out in @tab:rust:
+- *Consistent speedup with matched solution quality*: Across all 2,420 pairs, Rust records 2,188 target hits versus 2,184 for C++, returning identical cutoff clique sizes in 2,401 pairs (larger in 10 pairs, smaller in 9).
+  Among the 2,181 pairs where both solvers hit the target, Rust finishes first in 2,012 pairs (92.3%) with a median paired time ratio of 0.823 (a 17.7% reduction), lowering overall mean time to target from 140.5~ms to 136.9~ms.
+  The speedup comes from buffered I/O, fast decimal edge parsing, vectorized `repair` scans, and compressed 32-bit group conflict masks (`bench/rust/coverage/work.csv`, cutting grouped loop time by 12.2% at median across 124 two-million-step pairs with identical move histories).
+- *Multi-worker scaling resolves most one-second misses*: Scaling Rust from 1 to 16 workers lifts graphs reached at least once from 110 to 118 of 121, majority-solved graphs from 104 to 112 (113 for C++, differing only on `frb56-25-1` at 2 versus 3 hits), and individual trial hits from 523 to 568 out of 605 while cutting mean time to target from 183.4~ms to 101.5~ms.
+  At 16 workers, both solvers miss only three targets across all five seeds: `C2000.9`, `frb100-40`, and `frb59-26-2`.
+  On the six sustained endurance runs (60--300~s on a shared host), both solvers returned equal clique sizes on five graphs, while C++ reached 79 versus 78 for Rust on `C2000.9` in 120~s.
+- *Negative grouped-search experiments kept out of the default solver*: Because remaining `frb` misses motivate richer escape moves, we tested two targeted additions to grouped search on 20--21 hard `frb` instances and rejected both after controlled trials.
+  Bounded neighborhood backtracking (`bench/rust/coverage/neighborhood.csv`, `79813c2`) reached 70--75 hits across 200 0.8~s runs versus 76 for standard grouped search.
+  Reversing the conflicting-endpoint tie order during stalls with an offline policy or random coin flip (`bench/rust/perturb/`, `archive/research/perturb-rust`) reached 77 and 76 hits across 210 one-second runs versus 80 for standard search (48 and 52 versus 56 at two million steps; permutation $p >= 0.439$).
+  We therefore keep standard ULSA-style grouped search as the default.
+
 = Related Work <sec:related>
 We group related work along four technical axes—local search for MCP/MVC, CSP search on hidden-optimum benchmarks, exact solvers and reductions, and algorithm selection—and contrast each with #fox.
 
 #paragraph[Local search for MCP and MVC][
-// Stochastic local search for MCP evolved through tabu search~@tabu, reactive local search~@reactive, Dynamic Local Search (DLS)~@dls, Phased Local Search (PLS)~@pls, multi-neighborhood swap heuristics~@grosso, Breakout Local Search~@bls, and ant-based or memetic methods~@ants @amc @mem (surveyed in~@wu @review).
 Stochastic local search for MCP evolved through tabu search~@tabu, reactive local search~@reactive, Dynamic Local Search (DLS)~@dls, Phased Local Search (PLS)~@pls, multi-neighborhood swap heuristics~@grosso, Breakout Local Search~@bls, ant colony optimization~@ants, distributed ant-based optimization (ASMC and parallel #amc)~@asmc @amc, and memetic methods~@mem (surveyed in~@wu @review).
 On the complement side, #numvc~@numvc introduced two-stage vertex exchange and dynamic edge weighting with forgetting for minimum vertex cover.
 Separately, configuration-checking and sampling heuristics such as #tl("LSCC")~@lscc and #fastw~@fast target the maximum weight clique problem, with #fastw emphasizing massive sparse graphs.
@@ -774,7 +751,7 @@ However, we incorporate exact sub-procedures where they are cheap—specifically
 #paragraph[Algorithm selection and empirical evaluation][
 Instance-space analysis~@isa and dual-channel graph neural selectors~@dual train offline models over graph features to pick an external MCP solver per instance.
 Best practices for evaluating stochastic solvers emphasize runtime distributions~@runtime, performance profiles~@profiles, and reproducible benchmark catalogs~@npbench.
-Rather than training an offline ML classifier over separate solver binaries, we embed deterministic, zero-training structural detectors inside a single C++ executable with strict overhead cutoffs and full witness logging.
+Rather than training an offline ML classifier over separate solver binaries, we embed deterministic, zero-training structural detectors inside a single dependency-free Rust executable (with a frozen C++23 reference) using strict overhead cutoffs and full witness logging.
 ]
 
 = Limitations, Threats to Validity, and Reproducibility <sec:limits>
@@ -785,45 +762,28 @@ Four limitations and threats to validity qualify our findings:
 - *Fast-path size thresholds ($n <= 4096$)*: The $n <= 4096$ guard applies specifically to our structural detectors (`triples`, `grouped`) and flat-CSR complement repair (`repair_primary`, `hybrid_dense`), while `overlap_rank` activates only for $128 <= n <= 2048$.
   Graphs with $n > 4096$ are not rejected; they fall back to `bit_pls`, whose dense bitset adjacency matrix scales quadratically in $n$.
   Supporting massive sparse networks ($n > 10^4$) will require sparse adjacency storage and core-peeling reductions~@chang @fast.
-// - *Dense-graph losses (`keller6` and `C2000.9`)*: Both our 12-seed audit (55.5 vs. 56.0 against `e311c42` on `keller6`, routed to `hybrid-repair`) and our five-seed comparison against #numvc (55 vs. 57 on `keller6`; 75 vs. 76 on `C2000.9`, routed to `dense-repair`) show that #fox trails slightly at one second on these two large dense graphs.
-//   Closing this gap without regressing structured families remains open work.
-// - *Threats to validity*: First, our `2d28777` refresh and paired audit ran on a shared host rather than an isolated node, introducing wall-clock variance near 1.0~s.
-//   In addition, `docs/results.csv` compares refreshed `2d28777` runs against earlier saved #numvc, #fastw, and #amc runs on the same hardware rather than interleaved same-day trials.
-//   Finally, all results here cover single-worker one-second budgets on 121 DIMACS/BHOSLIB graphs; multi-worker scaling and longer budgets are being studied in separate ongoing experiments and are excluded from this paper.
-//   Accordingly, we make no state-of-the-art claim.
-- *Remaining misses (`C2000.9`, `frb100-40`, and hard `frb`)*: While ten seconds resolves `keller6` (30/30 hits for both #fox and LibMVC-#numvc) and `C4000.5` (22/30 hits), 9 of the 17 selected misses remain unsolved by median at 10.0~s, including `C2000.9` (median 77 vs. 80) and `frb100-40` (median 96 vs. 100, 0/30 across all four solvers).
-  // At 1.0~s, `2d28777` still trails `e311c42` slightly on `keller6` (55.5 vs. 56.0 over 12 seeds) and trails saved #numvc on `keller6` (`hybrid-repair`, 55 vs. 57) and `C2000.9` (`dense-repair`, 75 vs. 76).
-  At 1.0~s in the five-seed benchmark, #fox trails saved #numvc by median on `keller6` (`hybrid-repair`, 55 vs. 57) and `C2000.9` (`dense-repair`, 75 vs. 76).
-// - *Threats to validity and experimental limits*: First, all `2d28777` refreshes, paired audits, ablations, and follow-up comparisons ran on a shared Intel Core i7-13700 host with concurrent background load.
-- *Threats to validity and experimental limits*: First, all `2d28777` runs, ablations, and follow-up comparisons ran on a shared Intel Core i7-13700 host with concurrent background load.
-  In addition, `docs/results.csv` compares refreshed `2d28777` runs against earlier saved competitor rows on the same hardware; the 17-graph comparison (`paper/data/compare.csv`) focuses on selected one-second misses with repeated seeds across solvers, compares #fox (inferred groups, partial cliques) against ULSA/`plus` (given domain layouts, complete assignments only), and evaluates our own reimplementation of `arXiv:2609.02804` repair operators rather than the authors' ULSA+ binary.
-  // Finally, unfinished longer-horizon sweeps (60~s--1,800~s) are excluded, and follow-up commit `71308f6`'s zero-budget greedy fallback can finish slightly past its nominal deadline and is evaluated only in the separate deadline regression check (`docs/deadline.jsonl`).
+- *Remaining misses (`C2000.9`, `frb100-40`, and hard `frb`)*: While 16 workers at 1.0~s reach 118 of 121 targets at least once (@sec:rust) and 10.0~s with one worker resolves `keller6` (30/30 hits for both #fox and LibMVC-#numvc) and `C4000.5` (22/30 hits), three graphs (`C2000.9`, `frb100-40`, and `frb59-26-2`) remain missed at 16 workers and 1.0~s, and nine of the 17 selected misses remain unsolved by median at 10.0~s with one worker (`C2000.9` at median 77 versus 80; `frb100-40` at median 96 versus 100, 0/30 across all four solvers).
+  At 1.0~s in the single-worker five-seed benchmark, #fox also trails saved #numvc by median on `keller6` (`hybrid-repair`, 55 versus 57) and `C2000.9` (`dense-repair`, 75 versus 76).
+- *Threats to validity and experimental limits*: First, the single-worker external baseline comparisons, ablations, and follow-up sweeps (`RQ1`--`RQ3`) ran on a shared Intel Core i7-13700 host with concurrent background load, and `docs/results.csv` compares refreshed `2d28777` runs against earlier saved competitor rows on the same hardware.
+  Second, the 17-graph comparison (`paper/data/compare.csv`) focuses on selected one-second misses with repeated seeds across solvers, compares #fox (inferred groups, partial cliques) against ULSA/`plus` (given domain layouts, complete assignments only), and evaluates our own reimplementation of `arXiv:2609.02804` repair operators rather than the authors' ULSA+ binary.
+  Third, while the Rust-versus-C++ multi-worker study (`RQ4`) ran in randomized pairs on pinned cores of the 16-core Intel Core i9-12900KF, we did not rerun external baselines on that host or in multi-worker configurations.
   Finally, unfinished longer-horizon sweeps (60~s--1,800~s) are excluded.
   Accordingly, we make no state-of-the-art claim.
 
 #paragraph[Reproducibility][
-// All source code, unit tests, and archived CSV datasets are hosted at #link("https://github.com/dynaroars/cliquefox")[`https://github.com/dynaroars/cliquefox`] (with the benchmark dashboard at #link("https://roars.dev/cliquefox/")[`https://roars.dev/cliquefox/`])~@fox at commits `e311c42` (baseline), `2d28777` (audited solver), and `b41af42` (archived `docs/results.csv`, `docs/trials.csv`, and `docs/audit.csv`).
-// Building #fox and running our 16-test regression suite requires only a C++17 compiler and Python~3 (`make -C cliquefox test`).
-// In the four-solver comparison (@sec:compare), every clique size is backed by an explicit 1-indexed witness and input SHA-256 hash in `docs/trials.csv`, enabling external re-verification without re-running any solver; the paired revision audit in `docs/audit.csv` (@sec:audit) archives clique sizes and elapsed times without witness lists.
-// Key commits are `e311c42` (baseline), `2d28777` (frozen solver evaluated in all benchmark tables, 16 tests), `b41af42` (121-graph `docs/results.csv`, `docs/trials.csv`, and `docs/audit.csv`), `71308f6` (zero-budget greedy fallback and 17th test), and `b2131f2` (`bench/FRONTIER.md`, `docs/frontier.csv`, `docs/frontier.jsonl`, and `docs/deadline.jsonl`); LibMVC-#numvc uses commit `cbcbd53c434b0de096f26b9e91812439ae35f304`~@libmvc.
-// Building #fox and running the current 17-test regression suite requires a C++17 compiler and Python~3 (`make -C cliquefox test`).
-// Witnesses and SHA-256 hashes for the four-solver 1.0~s suite reside in `docs/trials.csv`; raw records for the 1.0~s `compare`, ablation, shuffle, and scaling suites reside in `docs/frontier.jsonl` (verifiable via `python3 bench/frontier_report.py verify --out docs`), raw 10.0~s `compare` records reside in `paper/data/compare-10s.jsonl`, and both 1.0~s and 10.0~s `compare` summaries reside in `paper/data/compare.csv` (124 rows).
-// The paired revision audit in `docs/audit.csv` (@sec:audit) archives clique sizes and elapsed times without vertex witness lists.
-All source code, regression tests, and archived benchmark tables reside at #link("https://github.com/dynaroars/cliquefox")[`https://github.com/dynaroars/cliquefox`] (dashboard: #link("https://roars.dev/cliquefox/")[`https://roars.dev/cliquefox/`])~@fox.
-All benchmark tables evaluate frozen commit `2d28777` (16 unit tests), with archived data in `docs/results.csv` and `docs/trials.csv` (`b41af42`), `bench/FRONTIER.md`, `docs/frontier.csv`, and `docs/frontier.jsonl` (`b2131f2`, verifiable via `python3 bench/frontier_report.py verify --out docs`), and `paper/data/compare.csv` plus `paper/data/compare-10s.jsonl` (124 summary rows for 1.0~s and 10.0~s); LibMVC-#numvc uses commit `cbcbd53c434b0de096f26b9e91812439ae35f304`~@libmvc.
-A subsequent repository commit (`71308f6`) adds a zero-budget greedy fallback for repair workers (which can finish slightly after the deadline) and a 17th test (`test_expired_budget`), checked separately in `docs/deadline.jsonl` without altering any evaluated benchmark table.
-Building #fox and running the current 17-test regression suite requires a C++17 compiler and Python~3 (`make -C cliquefox test`).
+All source code, tests, and archived tables reside at #link("https://github.com/dynaroars/cliquefox")[`https://github.com/dynaroars/cliquefox`] (dashboard: #link("https://roars.dev/cliquefox/")[`https://roars.dev/cliquefox/`])~@fox.
+External comparisons and ablations (`RQ1`--`RQ3`) evaluate frozen C++ `2d28777` via `docs/results.csv`, `docs/trials.csv` (`b41af42`), `docs/frontier.csv`, `docs/frontier.jsonl` (`b2131f2`, verified via `bench/frontier_report.py verify --out docs`), and `paper/data/compare.csv` with `paper/data/compare-10s.jsonl` (124 rows); LibMVC-#numvc uses commit `cbcbd53c434b0de096f26b9e91812439ae35f304`~@libmvc.
+Commit `71308f6` (carried into `e233438` and Rust) adds a zero-budget greedy fallback (`docs/deadline.jsonl`).
+Multi-worker Rust-versus-C++ archives (`RQ4`) reside in `bench/rust/validation/w{1,4,8,16}/` (verified via `bench/rust/match.py` and `bench/rust/endurance.py`), alongside replay (`bench/rust/replay.csv`) and negative grouped-search logs (`bench/rust/coverage/neighborhood.csv`, `bench/rust/perturb/`).
+Building and testing the Rust solver (eight unit tests plus 19 CLI tests in `tests/test_cliquefox.py`) uses Cargo and Python~3 (`make test`); the C++23 reference uses `make test-reference`.
 ]
 
 = Conclusion <sec:conclusion>
-// We presented #fox (`2d28777`), a structure-aware maximum clique heuristic coupling zero-copy DIMACS ingestion and lightweight structural detection with five specialized sub-engines—incremental SIMD grouped min-conflicts search, Steiner-triple core reduction, bit-parallel phased local search with overlap ranking, flat-CSR weighted complement repair, and exact sparse bipartite matching—all guarded by explicit witness and overflow invariants.
-// On 121 #np benchmarks under a one-second single-worker budget, our archived evaluation shows substantial gains over our `e311c42` baseline (79 to 100 median target matches, +209 summed median vertices) and strong performance against saved #numvc, #fastw, and #amc runs (104 vs. 79, 53, and 21 median matches, backed by verified witnesses in `docs/trials.csv`), while isolating remaining losses on `keller6` and `C2000.9`.
-// In future work, we plan to investigate the one-second gap on `keller6` (`hybrid-repair`) and `C2000.9` (`dense-repair`), extend the $n <= 4096$ fast paths (structural detectors and flat-CSR repair) alongside sparse storage for larger graphs, and complete dedicated isolated multi-worker and extended-budget studies.
-// Across 121 #np graphs at 1.0~s, frozen `2d28777` raises median target matches from 79 to 100 over baseline `e311c42` (+209 summed median vertices) and matches 104 of 121 targets against saved #numvc (79), #fastw (53), and #amc (21) runs.
-We presented #fox (`2d28777`), a structure-aware maximum clique heuristic that pairs lightweight graph profiling and structural detection with five specialized sub-engines guarded by explicit witness and overflow invariants.
-Across 121 #np graphs at 1.0~s, #fox matches 104 of 121 reference targets by median against saved #numvc (79), #fastw (53), and #amc (21) runs, winning on 36 graphs and losing on 2 against #numvc (+70 total median vertices).
-Single-change ablations across 1,440 trials show which components measurably drive these gains—partition detection and SIMD on `frb`, Steiner-triple reduction on `MANN_a`, exact bipartite matching on `hamming`, two-for-one swaps on `brock400_1` and `C4000.5`, and separating plan selection (`brock400_1`) from low-overlap vertex ranking (`brock800_1`)—while showing that exact small-cover extraction and two-step rescue are neutral on the tested 1.0~s `frb` runs.
-On the 17 selected missed graphs, extending the budget from 1.0~s to 10.0~s raises #fox's 14-`frb` hits from 50 to 215 of 420 trials (versus 0/9 for LibMVC-#numvc, 33/160 for Rosin's ULSA, and 24/176 for our reimplementation of ULSA+ repair operators) and solves `keller6` (30/30 hits for both #fox and LibMVC-#numvc) and `C4000.5` (22/30 hits), while leaving 9 graphs missed by median including `C2000.9` and `frb100-40`.
-Future work includes closing the remaining gap on `C2000.9` and `frb100-40`, extending the $n <= 4096$ fast paths alongside sparse graph storage for larger networks, and evaluating multi-worker scaling and longer budgets on isolated hardware.
+We presented #fox, a structure-aware maximum clique heuristic that pairs fast graph profiling and lightweight structural detection with five specialized sub-engines guarded by explicit witness and overflow invariants.
+Across 121 #np graphs at 1.0~s with one worker, frozen C++ #fox (`2d28777`) matches 104 of 121 reference targets by median against saved #numvc (79), #fastw (53), and #amc (21) runs, winning on 36 graphs and losing on two against #numvc (+70 total median vertices).
+Single-change ablations across 1,440 trials show which components measurably drive these gains: partition detection and SIMD on `frb`, Steiner-triple reduction on `MANN_a`, exact bipartite matching on `hamming`, two-for-one swaps on `brock400_1` and `C4000.5`, and separating plan selection (`brock400_1`) from low-overlap vertex ranking (`brock800_1`), while showing that exact small-cover extraction and two-step rescue are neutral on the tested 1.0~s `frb` runs.
+On the 17 selected missed graphs, extending the budget from 1.0~s to 10.0~s raises #fox's 14-`frb` hits from 50 to 215 of 420 trials (versus 0/9 for LibMVC-#numvc, 33/160 for Rosin's ULSA, and 24/176 for our reimplementation of ULSA+ repair operators) and solves `keller6` (30/30 hits) and `C4000.5` (22/30 hits).
+Finally, across 2,420 matched one-second pairs on a 16-core host, our default Rust 2024 port matches the frozen C++23 reference in solution quality (2,188 versus 2,184 hits), cuts median time to target by 17.7% among shared hits, and reaches 118 of 121 targets in one second with 16 workers.
+Future work includes closing the remaining gap on `C2000.9` and `frb100-40`, extending the $n <= 4096$ fast paths alongside sparse storage and core peeling for larger networks, and evaluating multi-worker external baselines on isolated hardware.
 
 #bibliography("cliquefox.bib", style: "ieee", title: "References")
