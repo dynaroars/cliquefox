@@ -273,3 +273,35 @@ pub fn rank_ties(order: &mut [usize], less: impl Fn(usize, usize) -> bool + Copy
     partition(order, 2 * order.len().max(1).ilog2(), less);
     order.sort_by(|&a, &b| less(b, a).cmp(&less(a, b)));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn partial_records_and_eof() {
+        let input = b"% test\np col 65 4\r\ne +1 65\ne 65 1\ne 2 2\ne 64 65";
+        for i in 1..input.len() {
+            let g = Graph::read(input[..i].chain(&input[i..])).unwrap();
+            assert_eq!(g.degree.iter().sum::<usize>(), 4);
+            assert_eq!(vertices(g.row(64)).collect::<Vec<_>>(), [0, 63]);
+            assert_eq!(g.full(), [u64::MAX, 1]);
+        }
+        let input = format!("c {}\np edge 1 0", "x".repeat(150000));
+        assert_eq!(Graph::read(input.as_bytes()).unwrap().n, 1);
+    }
+
+    #[test]
+    fn invalid_records() {
+        for text in [
+            "",
+            "p edge 2 0\np edge 2 0",
+            "e 1 2",
+            "p col 2 1\ne 1",
+            "p edge 2 1\ne 3 1",
+            "p edge 2147483648 0",
+        ] {
+            assert!(Graph::read(text.as_bytes()).is_err());
+        }
+    }
+}

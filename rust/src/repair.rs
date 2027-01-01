@@ -507,3 +507,22 @@ pub fn search(w: &mut Worker, interval: usize) {
         }
     }
 }
+
+#[test]
+fn cheapest_matches_scalar_order() {
+    let mut rng = crate::Rng::new(42);
+    for n in 0..=129 {
+        let mut cost = vec![IN; n];
+        let age: Vec<_> = (0..n).map(|_| rng.index(5) as u32).collect();
+        assert_eq!(cheapest(&cost, &age), None);
+        for _ in 0..32 {
+            for c in &mut cost {
+                *c = [0, UNCHANGED, IN][rng.index(3)] | rng.index(7) as u32;
+            }
+            let expected = (0..n)
+                .filter(|&i| cost[i] < IN)
+                .min_by_key(|&i| (cost[i], age[i]));
+            assert_eq!(cheapest(&cost, &age), expected);
+        }
+    }
+}

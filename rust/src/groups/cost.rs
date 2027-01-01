@@ -199,3 +199,47 @@ fn packed_min(row: &Block, mask: &Block, width: usize, excluded: usize) -> Optio
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn packed_counts_and_ties_match_scalar_costs() {
+        let mut rng = crate::Rng::new(24);
+        for width in [4, 23, 32, 33, 40, 41, 64] {
+            let all = u64::MAX >> (64 - width);
+            for degree in [1, 31, 32, 62, 63, 127] {
+                let layout = Layout::new(width, degree);
+                let masks = layout.exclusions();
+                let mut costs = [[Block::default(); 2]; 1];
+                let forbidden = [all, rng.next() & all, rng.next() & all, 0];
+                let rows = layout.encode(&forbidden);
+                let mut scalar = vec![0usize; width];
+                for (old, new) in [(usize::MAX, 0), (0, 1), (1, 2), (2, 3)] {
+                    for _ in 0..degree {
+                        layout.update(&mut costs, &[0], &rows, old, new);
+                        for (i, c) in scalar.iter_mut().enumerate() {
+                            *c += (forbidden[new] >> i & 1) as usize;
+                            if old != usize::MAX {
+                                *c -= (forbidden[old] >> i & 1) as usize;
+                            }
+                        }
+                        for excluded in [0, width - 1, rng.index(width), usize::MAX] {
+                            let valid = || (0..width).filter(|&i| i != excluded);
+                            let min = valid().map(|i| scalar[i]).min().unwrap();
+                            let ties = valid()
+                                .filter(|&i| scalar[i] == min)
+                                .fold(0, |a, i| a | (1 << i));
+                            assert_eq!(
+                                layout.minimum(&costs[0], &masks, excluded),
+                                (min, ties),
+                                "width={width} degree={degree} excluded={excluded}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
