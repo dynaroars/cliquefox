@@ -19,6 +19,31 @@ Rosin’s ULSA did so in 33, our implementation of the additional repair operato
 These counts describe selected instances on a shared host.
 Seeds repeat across solvers and graphs, and instances within a family share structure.
 
+## What changed the result
+
+On frb100-40, disabling group detection lowered the median from 95 to 89.
+Disabling the AVX2/BMI2 path lowered it to 94.
+On MANN_a81, disabling the triple reduction lowered the median from 1,100 to 1,097.
+On brock400_1, removing overlap preprocessing changed the search plan and lowered the median from 27 to 25.
+Clearing the ranking after choosing the plan kept the median at 27.
+This distinction matters when attributing an improvement to the ranking.
+
+The original labels and the shuffled labels each produced 50 target hits across the 420 FRB trials, with differences on individual graphs.
+One shuffled frb100-40 trial (seed 410097, permutation 2) selected dense repair and returned a singleton.
+We kept this result in the archive.
+The measurements above, the paper and the 121-graph benchmark use revision `2d28777`.
+
+## Deadline regression test
+
+Revision `71308f6` adds a bounded greedy pass when a repair worker starts with no time left and no stored clique.
+We forced this case with a zero-second limit on the same permutation.
+The new solver returned 71 vertices and the old one returned one.
+Across the 121 original inputs, the new solver returned a larger clique on 98 and tied on 23.
+The [witnesses](../docs/deadline.jsonl) use the vertex numbering of each named input, including the permuted file.
+To reproduce the check, build both revisions and run each with `INPUT 0 410097 --threads 1 --mode auto --trace`.
+This test measures fallback behavior only.
+The greedy pass can finish after the deadline.
+
 ## Design
 
 We selected the 17 graphs where revision `2d28777` missed the target by median in the [five-seed benchmark](../docs/results.csv).
