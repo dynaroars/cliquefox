@@ -8,7 +8,7 @@
 <p><a href="https://github.com/dynaroars/cliquefox">GitHub</a> · <a href="https://raw.githubusercontent.com/dynaroars/cliquefox/master/paper/cliquefox.pdf">Paper draft (PDF)</a> · <a href="https://roars.dev">ROARS</a></p>
 <p>CliqueFox searches for a large clique, a set of vertices in which every pair shares an edge.
 It reads a DIMACS graph and returns the vertex IDs in JSON.</p>
-<h2>Results</h2>
+<h2>C++ benchmark results</h2>
 <p><a href="results.html">Results for 121 graphs</a> · <a href="results.csv">Medians</a> · <a href="trials.csv">Trials and cliques</a></p>
 <p>With one worker and one second per run, CliqueFox reached the target on 104 of 121 graphs by median clique size.
 NuMVC reached 79, FastWClq reached 53 and AMC reached 21.</p>
@@ -18,12 +18,20 @@ Other jobs shared the host.
 Input reading counts toward the budget, and time limits are approximate.
 We reran CliqueFox at <a href="https://github.com/dynaroars/cliquefox/commit/2d28777">2d28777</a> and checked all 2,450 vertex lists against the normalized graphs.
 The 30 full-length AMC trials labeled <code>native</code> are separate from the one-second comparison.</p>
+<h2>Rust and C++</h2>
+<p>With eight workers, both solvers reached the target at least once on 117 of 121 graphs and at least three times on 111 graphs.
+We ran each graph with five seeds and a one-second budget on an Intel Core i9-12900KF.
+Rust reached the target in 556 of 605 runs and C++ in 554.
+Rust was faster in 508 of the 554 pairs where both reached the target.</p>
 <h2>Run CliqueFox</h2>
+<p>The default build uses Rust and Cargo.
+See the <a href="https://github.com/dynaroars/cliquefox/tree/master/rust/bench/validation">comparison with the C++ reference</a> for results with 1, 4, 8 and 16 workers.</p>
 <pre>git clone https://github.com/dynaroars/cliquefox
 cd cliquefox
-make -C cliquefox test
+make test
 cliquefox/cliquefox graph.dimacs 10 42 --threads 4</pre>
-<p>The example uses ten seconds, seed 42 and four workers.</p>
+<p>The example uses ten seconds, seed 42 and four workers.
+Use <code>make test-reference</code> to build and test the frozen C++ version.</p>
 <h2>Experiments</h2>
 <p>In a <a href="audit.csv">separate comparison</a> against revision <code>e311c42</code>, CliqueFox found larger cliques in 124 of 363 paired trials, tied in 237 and lost two.
 On 12 fresh seeds per graph, the median rose from 74 to 75 on C2000.9 and fell from 56 to 55.5 on keller6.</p>

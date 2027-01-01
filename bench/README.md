@@ -17,6 +17,10 @@ python3 bench/compare.py cliquefox
 python3 bench/export.py --local-cliquefox
 ```
 
+The default build now runs Rust.
+To reproduce the published C++ runs, use the revision listed for each experiment in a separate checkout.
+For the current Rust and frozen C++ comparison, use the [validation scripts](../rust/bench/validation/).
+
 The runner pins each graph to its original CPU and stores the five trials under `../npbench/build/followup/cliquefox/<binary SHA-256>/`.
 The exporter checks every witness and requires the same graph digest, seeds, and CPU for each solver.
 Use `--local-cliquefox` again when rechecking this snapshot.

@@ -20,23 +20,22 @@ The [source and reproduction notes](survey/) include an independent check of the
 
 **AMC** implements a parallel Ant-based algorithm to find a maximum clique from a given graph. It can be used with a compiler (e.g. GCC) that supports OpenMP for parallelism.
 
-## [CliqueFox](cliquefox/)
+## [CliqueFox](rust/)
 
-The [Rust port](rust/) includes build instructions and paired comparisons with C++.
-
-CliqueFox searches for a maximum clique.
-It reads an ASCII DIMACS graph and returns a feasible clique in JSON.
-The output reports a heuristic result even when the solver can establish optimality.
+CliqueFox searches an ASCII DIMACS graph for a maximum clique and returns a feasible clique in JSON.
+It reports a heuristic result even when it can establish optimality.
+The default solver uses Rust 2024 and the standard library.
+Build with Cargo and Make from the repository root.
 
 ```sh
-make -C cliquefox
+make
 cliquefox/cliquefox graph.dimacs --time 10 --seed 42 --threads 4
 ```
 
-The Makefile defaults to C++23 and optimizes for the build machine.
-CliqueFox uses the standard library, POSIX file APIs and optional x86 intrinsics.
-The standard bit operations require C++20, and a small fallback supports NPBench's C++17 build.
-For a portable CPU build, omit `-march=native`, e.g., `make -B -C cliquefox CXXFLAGS="-O3 -std=c++23 -Wall -Wextra" test`.
+The existing `make -C cliquefox` command builds the same Rust executable.
+By default the Makefile optimizes for the local CPU.
+Use `make RUSTFLAGS=` for a portable build or `make test` to run the Rust and Python tests.
+See the [matched comparison and stability tests](rust/bench/validation/) for the measurements behind the switch.
 
 Use `cliquefox/cliquefox --help` for search options.
 The time limit includes reading the input and is approximate.
@@ -65,8 +64,6 @@ It shares improvements without importing other workers' cliques.
 Use `--mode fresh` to run this strategy alone or on multiple independent workers.
 Use `--mode cooperative` to select the previous default.
 
-Run `make -C cliquefox test` to check worker roles and clique validity.
-
 Use `--diagnostics` to write one JSON record per worker to standard error after the search.
 Each record includes the zero-based worker ID, a `fresh` flag, its final clique (one-based vertex IDs), and a list of local improvements and imports with elapsed seconds.
 The initial singleton may have no event.
@@ -81,6 +78,14 @@ During `swap` the set is a clique.
 During `repair` it may contain conflicting vertices.
 Use the worker's `vertices` field for its final feasible solution.
 
+### Frozen C++ reference
+
+We keep the [C++ sources](cliquefox/) at `e233438` for regression tests and comparisons.
+Run `make reference` to build `cliquefox/cliquefox-cpp` and `make test-reference` to run its CLI tests.
+These commands use C++23 and leave the Rust executable in place.
+For a portable reference build, run `make -B reference CXXFLAGS="-O3 -std=c++23 -Wall -Wextra"`.
+The reference supports the C++17 fallback used by NPBench.
+
 ### Research archive
 
 The [dashboard](docs/index.html) reports results for CliqueFox at `2d28777`.
@@ -90,10 +95,7 @@ The [multi-budget study](bench/STUDY.md) and [brock400 experiments](bench/MECHAN
 The [development log](bench/FOXLOG.md) describes intermediate builds, including the experiments on shuffled vertex labels.
 These historical results use different builds and budgets from the dashboard.
 
-## Requires
-* C++ Compiler
-
-## Compile and Run
+## Compile and run AMC with a C++ compiler
 ```
 $ cd src
 $ make

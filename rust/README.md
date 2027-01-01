@@ -1,7 +1,9 @@
 # CliqueFox in Rust
 
-This directory contains a standalone Rust implementation of the non-RL [C++ solver](../cliquefox) at `e233438`.
-It uses the Rust standard library and reads DIMACS graphs.
+This directory contains the default solver.
+The [C++ reference](../cliquefox) is frozen at `e233438`.
+The [validation report](bench/validation/) compares the two implementations at 1, 4, 8 and 16 workers.
+CliqueFox reads DIMACS graphs using only the Rust standard library.
 The solver prints a clique with one-based vertex numbers as JSON.
 A clique gives a lower bound on the maximum size.
 
@@ -27,7 +29,7 @@ The default mode chooses among bitset local search, weighted repair on the compl
 Workers use consecutive seeds starting at the specified seed.
 The other modes are `independent`, `cooperative`, `adaptive` and `fresh`.
 
-## Check the port
+## Test the solver
 
 ```sh
 make test
@@ -109,7 +111,7 @@ done
 To repeat the measurements on Taco, choose an empty directory for the new results.
 
 ```sh
-make -C ../cliquefox
+make -C ../cliquefox reference
 RUSTFLAGS="-C target-cpu=native" cargo build --release
 export BENCH_DIR="$(mktemp -d)"
 python3 bench/run.py

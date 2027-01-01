@@ -22,5 +22,7 @@ typst compile paper/cliquefox.typ paper/cliquefox.pdf
 All benchmark tables evaluate frozen commit `2d28777` (a subsequent commit `71308f6` adds a zero-budget greedy fallback and a 17th unit test without changing any evaluated table).
 Inspect `docs/results.csv`, `docs/trials.csv`, `docs/frontier.csv`, `bench/FRONTIER.md`, and `paper/data/compare.csv` (124 summary rows covering 1 s and 10 s 30-seed comparisons) to verify every reported figure.
 Raw trial records for the 1 s `compare` suite reside in `docs/frontier.jsonl`, raw trial records for the 10 s `compare` suite reside in `paper/data/compare-10s.jsonl`, and both summaries reside in `paper/data/compare.csv`.
-To run the current 17-test solver regression suite, execute `make -C cliquefox test`.
+Run `make test-reference` from the repository root to test the C++ reference at `e233438`.
+Run `make test` to test the current Rust solver.
+For the measurements in the paper, build `2d28777` in a separate checkout.
 To independently verify published witnesses in `docs/frontier.jsonl` once normalized graphs are installed, run `python3 bench/frontier_report.py verify --out docs`.
