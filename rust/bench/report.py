@@ -55,20 +55,20 @@ def verify_graph(item):
     return sum(len(r["trace"]) for r in rows)
 
 
-def verify(rows):
+def verify(rows, suites=SUITES, bins=BINS):
     expected = {
         (g, s, limit, tuple(cpus), k)
-        for suite in SUITES
+        for suite in suites
         for lane in schedule(*suite)
         for g, s, limit, cpus in lane
-        for k in BINS
+        for k in bins
     }
     actual = {(r["graph"], r["seed"], r["seconds"], tuple(r["cpus"]), r["solver"]) for r in rows}
     if expected != actual or len(actual) != len(rows):
         raise ValueError("missing, duplicate or mismatched trials")
-    for k in BINS:
+    for k in bins:
         hashes = {r["binary"] for r in rows if r["solver"] == k}
-        if len(hashes) != 1 or (not ARCHIVE.exists() and hashes != {digest(BINS[k])}):
+        if len(hashes) != 1 or (not ARCHIVE.exists() and hashes != {digest(bins[k])}):
             raise ValueError(k)
     graphs = defaultdict(list)
     for r in rows:

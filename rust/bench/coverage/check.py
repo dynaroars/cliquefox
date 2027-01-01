@@ -1,9 +1,11 @@
 """One second, five seeds, all 121 instances. Reuse the Rust port verifier."""
 
+import argparse
 import csv
 import gzip
 import io
 import json
+import os
 import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -14,25 +16,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import report
 import run
 
-workers = int(sys.argv[1])
-if workers not in (1, 16):
-    raise SystemExit("Use 1 or 16 workers.")
-seeds = range(850001, 850161, 32) if len(sys.argv) < 4 else range(731001, 731006)
-if workers > 1 and seeds.step < workers:
-    raise SystemExit("Overlapping worker seeds")
-suite = (workers, 1, run.NAMES, seeds)
-run.BINS.clear()
-run.BINS["rust"] = Path(sys.argv[2]).resolve()
-run.SUITES[:] = [suite]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("workers", type=int, choices=[1, 16])
+parser.add_argument("binary", type=Path)
+parser.add_argument(
+    "--original", action="store_true", help="Use the original five serial seeds"
+)
+args = parser.parse_args()
+if not os.environ.get("BENCH_DIR"):
+    parser.error("Choose a separate BENCH_DIR for each benchmark.")
+seeds = range(731001, 731006) if args.original else range(850001, 850161, 32)
+if seeds.step < args.workers:
+    parser.error("Original seeds would overlap across workers.")
+suite = (args.workers, 1, run.NAMES, seeds)
+bins = {"rust": args.binary.resolve()}
 if not report.ARCHIVE.exists():
     run.RAW.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(len(run.CPUS)) as pool:
-        list(pool.map(run.lane, run.schedule(*suite)))
+        list(pool.map(lambda jobs: run.lane(jobs, bins), run.schedule(*suite)))
     rows = [json.loads(path.read_text())[0] for path in sorted(run.RAW.glob("*.json"))]
 else:
     with gzip.open(report.ARCHIVE, "rt") as f:
         rows = [json.loads(line) for line in f]
-events = report.verify(rows)
+events = report.verify(rows, [suite], bins)
 if not report.ARCHIVE.exists():
     with gzip.open(report.ARCHIVE, "xt") as f:
         for row in rows:
@@ -60,7 +66,8 @@ for name in run.NAMES:
 path = run.HERE / "scores.csv"
 if path.exists() and buf.getvalue() != path.read_text():
     raise ValueError("scores changed")
-path.write_text(buf.getvalue())
+if not path.exists():
+    path.write_text(buf.getvalue())
 print("Verified", len(rows), "trials and", events, "improvements")
 print(
     "Coverage",

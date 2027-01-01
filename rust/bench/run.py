@@ -51,12 +51,12 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def lane(jobs):
-    binaries = {k: digest(v) for k, v in BINS.items()}
+def lane(jobs, bins=BINS):
+    binaries = {k: digest(v) for k, v in bins.items()}
     for g, seed, seconds, cpus in jobs:
         path = GRAPHS / (g + ".dimacs")
         graph_hash = digest(path)
-        order = list(BINS)
+        order = list(bins)
         random.Random(f"{g}/{seed}").shuffle(order)
         dst = RAW / f"{g}-{seed}.json"
         if dst.exists():
@@ -69,7 +69,7 @@ def lane(jobs):
                     "taskset",
                     "-c",
                     ",".join(map(str, cpus)),
-                    BINS[solver],
+                    bins[solver],
                     path,
                     str(seconds),
                     str(seed),
