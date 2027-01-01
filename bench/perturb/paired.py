@@ -6,12 +6,14 @@ from confirm import EXTRA
 from run import HERE, SOLVERS
 
 
-def compare(rows, group):
+def compare(rows, group, solvers=SOLVERS[2:], controls=("baseline", "random")):
     hits = {(r['graph'], r['seed'], r['solver']): int(r['value']) >= int(r['target'])
             for r in rows}
     pairs = {(g, s) for g, s, _ in hits}
-    for control in ('baseline', 'random'):
-        for solver in SOLVERS[2:]:
+    for control in controls:
+        for solver in solvers:
+            if solver == control:
+                continue
             diffs = [hits[g, s, solver] - hits[g, s, control] for g, s in pairs]
             wins, losses = diffs.count(1), diffs.count(-1)
             n = wins + losses

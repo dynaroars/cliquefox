@@ -11,3 +11,4 @@
 /replication/
 /every[0-9]*
 /frequency/*/raw/
+/test_period
