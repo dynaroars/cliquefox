@@ -18,7 +18,8 @@ The [source and reproduction notes](survey/) include an independent check of the
 ## [CliqueFox](cliquefox/)
 
 CliqueFox searches for a maximum clique.
-It reads an ASCII DIMACS graph and returns a feasible solution in JSON without proving optimality.
+It reads an ASCII DIMACS graph and returns a feasible clique in JSON.
+The output reports a heuristic result even when the solver can establish optimality.
 
 ```sh
 make -C cliquefox
@@ -27,8 +28,32 @@ cliquefox/cliquefox graph.dimacs --time 10 --seed 42 --threads 4
 
 Use `cliquefox/cliquefox --help` for search options.
 
+CliqueFox defaults to `--mode auto`.
+To detect a partition, CliqueFox first checks consecutive vertices for equal-sized independent groups, then tries to recover them from the edges if the vertex order has changed.
+When it finds such a partition with few constraints between groups, each worker searches for a compatible choice from every group.
+This search follows [Rosin’s ULSA](https://arxiv.org/abs/1411.7480) and maintains conflict counts for candidate vertices as assignments change.
+A worker reports only conflict-free subsets and can stop the portfolio when it finds a clique with one vertex per group.
+
+For very dense graphs, CliqueFox also checks whether the complement consists of disjoint triangles linked to an independent set of core vertices.
+When every triangle has three distinct anchors and each triangle vertex has exactly one external neighbor, CliqueFox searches the core for subsets that contain no full anchor triple.
+It adds one compatible vertex per triangle to reconstruct a clique.
+
+On fairly regular graphs of moderate density, automatic mode can rank vertices by how few neighbors they share with adjacent vertices relative to their degrees.
+When the ranking is available, the search alternates between growth based on low overlap, degree, and penalties.
+The ranking uses only the graph and takes at most about one eighth of the remaining search budget.
+On dense graphs, CliqueFox can repair conflicts between selected vertices using the complement graph.
+If this search finds a bipartite complement with at most six times as many edges as vertices, it uses maximum matching to recover a maximum clique when time permits.
+
+Outside the two structural searches, automatic mode reserves the last worker for fresh starts when at least two workers are available.
+This worker runs the swap search without weighted repair.
+It shares improvements without importing other workers' cliques.
+Use `--mode fresh` to run this strategy alone or on multiple independent workers.
+Use `--mode cooperative` to select the previous default.
+
+Run `make -C cliquefox test` to check worker roles and clique validity.
+
 Use `--diagnostics` to write one JSON record per worker to standard error after the search.
-Each record includes the zero-based worker ID, its final clique (one-based vertex IDs), and a list of local improvements and imports with elapsed seconds.
+Each record includes the zero-based worker ID, a `fresh` flag, its final clique (one-based vertex IDs), and a list of local improvements and imports with elapsed seconds.
 The initial singleton may have no event.
 Use `--trace` for global improvements, or combine both flags and distinguish worker records by the `worker` field.
 Standard error also includes plain text summaries.
@@ -40,6 +65,15 @@ A worker can miss a sample while reading the graph or initializing a phase.
 During `swap` the set is a clique.
 During `repair` it may contain conflicting vertices.
 Use the worker's `vertices` field for its final feasible solution.
+
+### Research archive
+
+The [dashboard](docs/index.html) reports results for CliqueFox at `2d28777`.
+The [paired audit](docs/audit.csv) compares that revision with `e311c42`.
+
+The [multi-budget study](bench/STUDY.md) and [brock400 experiments](bench/MECHANISM.md) use `e311c42` and variants built from it.
+The [development log](bench/FOXLOG.md) describes intermediate builds, including the experiments on shuffled vertex labels.
+These historical results use different builds and budgets from the dashboard.
 
 ## Requires
 * C++ Compiler

@@ -1,0 +1,13 @@
+graph,variant,trials,hits,median,max_elapsed
+brock400_1,swap,30,7,25.0,1.0021
+brock400_1,growth,30,11,25.0,1.0021
+brock400_2,swap,30,21,29.0,1.0022
+brock400_2,growth,30,26,29.0,1.0021
+brock400_3,swap,30,29,31.0,1.0021
+brock400_3,growth,30,30,31.0,1.0022
+brock400_4,swap,30,30,33.0,1.002
+brock400_4,growth,30,29,33.0,1.0021
+gen400_p0.9_55,swap,30,30,55.0,1.002
+gen400_p0.9_55,growth,30,16,55.0,1.0022
+san400_0.7_3,swap,30,30,22.0,1.0019
+san400_0.7_3,growth,30,30,22.0,1.0019
