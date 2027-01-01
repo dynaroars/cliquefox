@@ -9,6 +9,9 @@ import tempfile
 import unittest
 
 
+BINARY = Path(os.environ.get('CLIQUEFOX_BINARY', Path(__file__).with_name('cliquefox'))).resolve()
+
+
 class CliqueFoxTests(unittest.TestCase):
     def solve(self, n, edges, mode, threads=1, plan=None, seconds=0.05, repair_worker=None):
         with tempfile.TemporaryDirectory() as directory:
@@ -16,7 +19,7 @@ class CliqueFoxTests(unittest.TestCase):
             path.write_text(f'p edge {n} {len(edges)}\n' +
                             ''.join(f'e {u} {v}\n' for u, v in sorted(edges)))
             flags = ['--mode', mode] if mode else []
-            result = subprocess.run([Path(__file__).with_name('cliquefox'), path, str(seconds), '42',
+            result = subprocess.run([BINARY, path, str(seconds), '42',
                                      '--threads', str(threads), *flags, '--diagnostics'],
                                     check=True, capture_output=True, text=True, timeout=5)
 
@@ -48,7 +51,7 @@ class CliqueFoxTests(unittest.TestCase):
         return answer['value'], [w['fresh'] for w in workers]
 
     def test_option_bounds_and_trace(self):
-        exe = Path(__file__).with_name('cliquefox')
+        exe = BINARY
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'graph.dimacs'
             path.write_text('p edge 3 3\ne 1 2\ne 1 3\ne 2 3\n')
@@ -187,7 +190,7 @@ class CliqueFoxTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'graph.pipe'
             os.mkfifo(path)
-            with subprocess.Popen([Path(__file__).with_name('cliquefox'), path, '0.05'],
+            with subprocess.Popen([BINARY, path, '0.05'],
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
                 try:
                     fd = os.open(path, os.O_WRONLY)
@@ -207,7 +210,7 @@ class CliqueFoxTests(unittest.TestCase):
             for edge in ('0 1', '1 4', '1', '-1 2', '4294967297 2', '1 2x',
                          '1\n2', '1 2 e 2 3'):
                 path.write_text('p edge 3 1\ne ' + edge)
-                r = subprocess.run([Path(__file__).with_name('cliquefox'), path, '0.01'],
+                r = subprocess.run([BINARY, path, '0.01'],
                                    capture_output=True, timeout=5)
                 self.assertEqual(r.returncode, 2, edge)
 
@@ -215,7 +218,7 @@ class CliqueFoxTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'truncated.dimacs'
             path.write_bytes(b'p col 3 3\r\ne 1 2\r\n')
-            result = subprocess.run([Path(__file__).with_name('cliquefox'), path, '0.05'],
+            result = subprocess.run([BINARY, path, '0.05'],
                                     capture_output=True, text=True, check=True, timeout=5)
             self.assertIn('declares 3 edges, read 1', result.stderr)
             self.assertEqual(json.loads(result.stdout)['vertices'], [1, 2])
@@ -227,7 +230,7 @@ class CliqueFoxTests(unittest.TestCase):
             edges = list(combinations(range(1, 86), 2))
             path.write_text(f'p edge 100 {len(edges)}\n' +
                             ''.join(f'e {u} {v}\n' for u, v in edges))
-            result = subprocess.run([Path(__file__).with_name('cliquefox'), path, '10'],
+            result = subprocess.run([BINARY, path, '10'],
                                     capture_output=True, check=True, timeout=3)
             self.assertEqual(json.loads(result.stdout)['vertices'], list(range(1, 86)))
 

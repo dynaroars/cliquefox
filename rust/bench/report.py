@@ -70,6 +70,8 @@ def verify(rows, suites=SUITES, bins=BINS):
         hashes = {r["binary"] for r in rows if r["solver"] == k}
         if len(hashes) != 1 or (not ARCHIVE.exists() and hashes != {digest(bins[k])}):
             raise ValueError(k)
+    if len({r["binary"] for r in rows}) != len(bins):
+        raise ValueError("Duplicate solver binary")
     graphs = defaultdict(list)
     for r in rows:
         graphs[r["graph"]].append(r)

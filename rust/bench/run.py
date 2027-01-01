@@ -11,7 +11,7 @@ from time import monotonic
 
 from replay import GRAPHS, NAMES, ROOT
 
-BINS = {"cpp": ROOT.parent / "cliquefox/cliquefox", "rust": ROOT / "target/release/cliquefox"}
+BINS = {"cpp": ROOT.parent / "cliquefox/cliquefox-cpp", "rust": ROOT / "target/release/cliquefox"}
 HERE = Path(os.environ.get("BENCH_DIR", ROOT / "bench"))
 RAW = HERE / "raw"
 CPUS = [*range(0, 16, 2), *range(16, 24)]
@@ -53,6 +53,8 @@ def digest(path):
 
 def lane(jobs, bins=BINS):
     binaries = {k: digest(v) for k, v in bins.items()}
+    if len(set(binaries.values())) != len(binaries):
+        raise ValueError("Comparison requires distinct solver binaries")
     for g, seed, seconds, cpus in jobs:
         path = GRAPHS / (g + ".dimacs")
         graph_hash = digest(path)
