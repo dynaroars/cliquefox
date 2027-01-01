@@ -1500,6 +1500,9 @@ private:
                 ? 3u : restart_mask;
             const bool do_restart = clique_.empty() || ((optima & rmask) == 0) || (plateau_steps == 0);
             if (do_restart) {
+#ifndef ANTFOX
+                clear_clique();
+#endif
                 int v = -1;
                 if (ph.mode == SelectMode::SubDegree) {
                     v = rank_[rng_.index(std::min(n, 64))];
@@ -1509,8 +1512,8 @@ private:
                 if (v < 0) v = rng_.index(n);
 #ifdef ANTFOX
                 v = guide(v, true, last_pert);
-#endif
                 clear_clique();
+#endif
                 add_fast(v);
                 last_pert = v;
                 rebuild_available();

@@ -66,6 +66,13 @@ def schedule(batch):
         for i in range(4):
             for cpus in (FAST[2*i:2*i+2], [SMALL[i]]):
                 yield 'C2000.5', 708401+i, 10, cpus, range(8)
+    elif batch == 'focus':
+        # Fresh seeds on the only graph missed in the first single-worker batch.
+        for i in range(128):
+            yield 'C4000.5', 708801+i, 1, [FAST[i%8]], [0, 2, 6, 7]
+        for i in range(32):
+            j = 2*(i%2)
+            yield 'C4000.5', 709101+i, 1, SMALL[j:j+2], [0, 2, 6, 7]
     elif batch == 'four':
         # Four simultaneous roles on a disjoint set of cores after the short batch.
         for graph in ['C4000.5', 'brock800_3', 'brock800_4']:
