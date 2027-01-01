@@ -19,10 +19,11 @@ Input reading counts toward the budget, and time limits are approximate.
 We reran CliqueFox at <a href="https://github.com/dynaroars/cliquefox/commit/2d28777">2d28777</a> and checked all 2,450 vertex lists against the normalized graphs.
 The 30 full-length AMC trials labeled <code>native</code> are separate from the one-second comparison.</p>
 <h2>Rust and C++</h2>
-<p>With eight workers, both solvers reached the target at least once on 117 of 121 graphs and at least three times on 111 graphs.
+<p>With 16 workers, both solvers reached the target at least once on 118 of 121 graphs.
+C++ reached the target on at least three seeds for 113 graphs and Rust for 112.
 We ran each graph with five seeds and a one-second budget on an Intel Core i9-12900KF.
-Rust reached the target in 556 of 605 runs and C++ in 554.
-Rust was faster in 508 of the 554 pairs where both reached the target.</p>
+Rust reached the target in 568 of 605 runs and C++ in 567.
+Rust was faster in 507 of the 565 pairs where both reached the target.</p>
 <h2>Run CliqueFox</h2>
 <p>The default build uses Rust and Cargo.
 See the <a href="https://github.com/dynaroars/cliquefox/tree/master/rust/bench/validation">comparison with the C++ reference</a> for results with 1, 4, 8 and 16 workers.</p>
