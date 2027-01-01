@@ -242,14 +242,18 @@ impl State {
         }
         let result = if sparse {
             for block in bits(self.dirty) {
-                self.minima[block] = *self.cost[block * 64..block * 64 + 64].iter().min().unwrap();
+                self.minima[block] = self.cost[block * 64..block * 64 + 64]
+                    .iter()
+                    .copied()
+                    .min()
+                    .unwrap();
             }
             self.dirty = if dropped == NONE {
                 0
             } else {
                 1 << (dropped / 64)
             };
-            let min = *self.minima.iter().min().unwrap();
+            let min = self.minima.iter().copied().min().unwrap();
             if min >= IN {
                 None
             } else {
@@ -293,9 +297,10 @@ impl State {
     }
 }
 
-// LLVM vectorizes the unsigned reduction. Extract equal lanes with AVX2.
+// Reduce values, not references, so LLVM can use unsigned SIMD minima.
+// The second pass preserves vertex order for ties in both cost and age.
 fn cheapest(cost: &[u32], age: &[u32]) -> Option<usize> {
-    let minimum = *cost.iter().min()?;
+    let minimum = cost.iter().copied().min()?;
     if minimum >= IN {
         return None;
     }
