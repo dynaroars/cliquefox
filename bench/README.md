@@ -1,7 +1,7 @@
 # Updating the CliqueFox results
 
 The website in [docs](../docs/) works offline.
-The browser loads a compact summary from `data.js` and reads no trial files.
+The exporter generates `results.html` from the two verified CSV tables.
 The [trial CSV](../docs/trials.csv) preserves the vertex IDs for all four solvers and the separate full-stage AMC comparison.
 
 ## Refresh CliqueFox on the same graphs
@@ -75,5 +75,5 @@ Update the date, machine, studies, and literature in `docs/index.html` when the 
 Review the diff of `docs/results.csv` to compare snapshots.
 
 Open `docs/index.html` or run `python3 -m http.server 8000 --directory docs`.
-Check the target counts, graph filters, seed tables, and downloads at desktop and phone widths.
-The site uses NPBench's shared VietProfs stylesheet and needs no build step for hosting.
+Check the target counts, seed tables, and downloads at desktop and phone widths.
+The pages use [org.css](https://roars.dev/files/org.css) and remain readable without a network connection.

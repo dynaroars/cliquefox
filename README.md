@@ -1,10 +1,10 @@
-# Maximum clique
+# CliqueFox
 
-[Benchmark website](docs/index.html) · [Median scores](docs/results.csv) · [Verified cliques](docs/trials.csv) · [Refresh the results](bench/README.md)
+[Benchmark website](https://roars.dev/cliquefox/) · [Results](https://roars.dev/cliquefox/results.html) · [Median scores](docs/results.csv) · [Verified cliques](docs/trials.csv) · [Refresh the results](bench/README.md)
 
 Open `docs/index.html` directly or serve `docs/` as a static site.
-The dashboard compares CliqueFox, NuMVC, FastWClq, and AMC on NPBench graphs.
-Select a graph to inspect the five seeds, reference status, and original data source.
+The results page compares CliqueFox, NuMVC, FastWClq, and AMC on NPBench graphs.
+Open a graph on the results page to inspect the five seeds, reference status, and original data source.
 
 ## Survey draft
 

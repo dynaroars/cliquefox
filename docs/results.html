@@ -1,0 +1,1235 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CliqueFox results</title>
+<link rel="stylesheet" href="https://roars.dev/files/org.css">
+<h1>CliqueFox results</h1>
+<p><a href="index.html">CliqueFox</a> · <a href="results.csv">Medians</a> · <a href="trials.csv">Trials and cliques</a></p>
+<p>Each score is the median clique size over five seeds, with one worker and one second per run.
+Wins, ties and losses compare CliqueFox with the solver in each row.
+A hit means the median reached the NPBench target.</p>
+<table>
+<tr><th>Solver</th><th>Hits</th><th>Wins</th><th>Ties</th><th>Losses</th></tr>
+<tr><th>CliqueFox</th><td>104/121</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><th>NuMVC</th><td>79/121</td><td>36</td><td>83</td><td>2</td></tr>
+<tr><th>FastWClq</th><td>53/121</td><td>68</td><td>53</td><td>0</td></tr>
+<tr><th>AMC</th><td>21/121</td><td>100</td><td>21</td><td>0</td></tr>
+</table>
+<h2>Per graph</h2>
+<p>Open a graph to see the five runs.
+The numbers beside its name give the CliqueFox median and the target.
+A lower bound can improve.</p>
+<h3>Below target</h3>
+<details id="C2000.9">
+<summary>C2000.9 · 75 / 80</summary>
+<p>2000 vertices, 1799532 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-c2000-9-c2000-9-clq">NPBench</a> lists 80 as a lower bound.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>75</td><td>75</td><td>75</td><td>77</td><td>75</td><td>75</td></tr>
+<tr><th>NuMVC</th><td>76</td><td>77</td><td>76</td><td>76</td><td>76</td><td>76</td></tr>
+<tr><th>FastWClq</th><td>65</td><td>66</td><td>64</td><td>68</td><td>65</td><td>65</td></tr>
+<tr><th>AMC</th><td>56</td><td>56</td><td>56</td><td>56</td><td>56</td><td>56</td></tr>
+</table></details>
+<details id="C4000.5">
+<summary>C4000.5 · 17 / 18</summary>
+<p>4000 vertices, 4000268 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-c4000-5-c4000-5-clq">NPBench</a> lists 18 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>17</td><td>17</td><td>17</td><td>18</td><td>18</td><td>17</td></tr>
+<tr><th>NuMVC</th><td>16</td><td>17</td><td>16</td><td>17</td><td>17</td><td>17</td></tr>
+<tr><th>FastWClq</th><td>14</td><td>15</td><td>14</td><td>15</td><td>15</td><td>15</td></tr>
+<tr><th>AMC</th><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td></tr>
+</table></details>
+<details id="frb100-40">
+<summary>frb100-40 · 95 / 100</summary>
+<p>4000 vertices, 7425226 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb100-frb100-40-clq">NPBench</a> lists 100 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>94</td><td>95</td><td>96</td><td>95</td><td>96</td><td>95</td></tr>
+<tr><th>NuMVC</th><td>90</td><td>89</td><td>89</td><td>89</td><td>89</td><td>89</td></tr>
+<tr><th>FastWClq</th><td>76</td><td>77</td><td>75</td><td>77</td><td>78</td><td>77</td></tr>
+<tr><th>AMC</th><td>71</td><td>71</td><td>71</td><td>71</td><td>71</td><td>71</td></tr>
+</table></details>
+<details id="frb50-23-2">
+<summary>frb50-23-2 · 49 / 50</summary>
+<p>1150 vertices, 579824 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb50-frb50-23-2-clq-b">NPBench</a> lists 50 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>49</td><td>49</td><td>49</td><td>50</td><td>49</td><td>49</td></tr>
+<tr><th>NuMVC</th><td>49</td><td>49</td><td>49</td><td>48</td><td>48</td><td>49</td></tr>
+<tr><th>FastWClq</th><td>42</td><td>41</td><td>42</td><td>42</td><td>43</td><td>42</td></tr>
+<tr><th>AMC</th><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td></tr>
+</table></details>
+<details id="frb50-23-3">
+<summary>frb50-23-3 · 49 / 50</summary>
+<p>1150 vertices, 579607 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb50-frb50-23-3-clq-b">NPBench</a> lists 50 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>49</td><td>49</td><td>49</td><td>49</td><td>49</td><td>49</td></tr>
+<tr><th>NuMVC</th><td>49</td><td>48</td><td>49</td><td>49</td><td>48</td><td>49</td></tr>
+<tr><th>FastWClq</th><td>44</td><td>40</td><td>42</td><td>42</td><td>42</td><td>42</td></tr>
+<tr><th>AMC</th><td>34</td><td>34</td><td>34</td><td>34</td><td>34</td><td>34</td></tr>
+</table></details>
+<details id="frb53-24-1">
+<summary>frb53-24-1 · 52 / 53</summary>
+<p>1272 vertices, 714129 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb53-frb53-24-1-clq-b">NPBench</a> lists 53 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>52</td><td>52</td><td>52</td><td>52</td><td>52</td><td>52</td></tr>
+<tr><th>NuMVC</th><td>51</td><td>51</td><td>51</td><td>51</td><td>52</td><td>51</td></tr>
+<tr><th>FastWClq</th><td>44</td><td>43</td><td>42</td><td>42</td><td>43</td><td>43</td></tr>
+<tr><th>AMC</th><td>39</td><td>39</td><td>39</td><td>39</td><td>39</td><td>39</td></tr>
+</table></details>
+<details id="frb53-24-2">
+<summary>frb53-24-2 · 52 / 53</summary>
+<p>1272 vertices, 714067 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb53-frb53-24-2-clq-b">NPBench</a> lists 53 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>52</td><td>52</td><td>52</td><td>52</td><td>52</td><td>52</td></tr>
+<tr><th>NuMVC</th><td>52</td><td>51</td><td>52</td><td>52</td><td>51</td><td>52</td></tr>
+<tr><th>FastWClq</th><td>44</td><td>43</td><td>43</td><td>43</td><td>42</td><td>43</td></tr>
+<tr><th>AMC</th><td>38</td><td>38</td><td>38</td><td>38</td><td>38</td><td>38</td></tr>
+</table></details>
+<details id="frb53-24-4">
+<summary>frb53-24-4 · 52 / 53</summary>
+<p>1272 vertices, 714048 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb53-frb53-24-4-clq-b">NPBench</a> lists 53 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>52</td><td>52</td><td>52</td><td>51</td><td>52</td><td>52</td></tr>
+<tr><th>NuMVC</th><td>51</td><td>52</td><td>51</td><td>51</td><td>52</td><td>51</td></tr>
+<tr><th>FastWClq</th><td>44</td><td>44</td><td>45</td><td>43</td><td>43</td><td>44</td></tr>
+<tr><th>AMC</th><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td></tr>
+</table></details>
+<details id="frb56-25-1">
+<summary>frb56-25-1 · 55 / 56</summary>
+<p>1400 vertices, 869624 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb56-frb56-25-1-clq-b">NPBench</a> lists 56 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td></tr>
+<tr><th>NuMVC</th><td>54</td><td>54</td><td>54</td><td>53</td><td>54</td><td>54</td></tr>
+<tr><th>FastWClq</th><td>45</td><td>47</td><td>47</td><td>45</td><td>45</td><td>45</td></tr>
+<tr><th>AMC</th><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td></tr>
+</table></details>
+<details id="frb56-25-2">
+<summary>frb56-25-2 · 55 / 56</summary>
+<p>1400 vertices, 869899 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb56-frb56-25-2-clq-b">NPBench</a> lists 56 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td></tr>
+<tr><th>NuMVC</th><td>54</td><td>54</td><td>54</td><td>54</td><td>54</td><td>54</td></tr>
+<tr><th>FastWClq</th><td>44</td><td>47</td><td>48</td><td>45</td><td>47</td><td>47</td></tr>
+<tr><th>AMC</th><td>41</td><td>41</td><td>41</td><td>41</td><td>41</td><td>41</td></tr>
+</table></details>
+<details id="frb56-25-3">
+<summary>frb56-25-3 · 55 / 56</summary>
+<p>1400 vertices, 869921 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb56-frb56-25-3-clq-b">NPBench</a> lists 56 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>55</td><td>55</td><td>56</td><td>56</td><td>55</td><td>55</td></tr>
+<tr><th>NuMVC</th><td>54</td><td>54</td><td>54</td><td>54</td><td>54</td><td>54</td></tr>
+<tr><th>FastWClq</th><td>45</td><td>46</td><td>45</td><td>45</td><td>45</td><td>45</td></tr>
+<tr><th>AMC</th><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td></tr>
+</table></details>
+<details id="frb56-25-4">
+<summary>frb56-25-4 · 55 / 56</summary>
+<p>1400 vertices, 869262 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb56-frb56-25-4-clq-b">NPBench</a> lists 56 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>55</td><td>56</td><td>55</td><td>55</td><td>56</td><td>55</td></tr>
+<tr><th>NuMVC</th><td>54</td><td>54</td><td>54</td><td>54</td><td>54</td><td>54</td></tr>
+<tr><th>FastWClq</th><td>45</td><td>47</td><td>45</td><td>45</td><td>45</td><td>45</td></tr>
+<tr><th>AMC</th><td>38</td><td>38</td><td>38</td><td>38</td><td>38</td><td>38</td></tr>
+</table></details>
+<details id="frb59-26-1">
+<summary>frb59-26-1 · 58 / 59</summary>
+<p>1534 vertices, 1049256 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb59-frb59-26-1-clq-b">NPBench</a> lists 59 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>58</td><td>58</td><td>58</td><td>58</td><td>58</td><td>58</td></tr>
+<tr><th>NuMVC</th><td>57</td><td>57</td><td>57</td><td>57</td><td>57</td><td>57</td></tr>
+<tr><th>FastWClq</th><td>47</td><td>50</td><td>49</td><td>51</td><td>48</td><td>49</td></tr>
+<tr><th>AMC</th><td>43</td><td>43</td><td>43</td><td>43</td><td>43</td><td>43</td></tr>
+</table></details>
+<details id="frb59-26-2">
+<summary>frb59-26-2 · 58 / 59</summary>
+<p>1534 vertices, 1049648 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb59-frb59-26-2-clq-b">NPBench</a> lists 59 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>59</td><td>58</td><td>58</td><td>58</td><td>58</td><td>58</td></tr>
+<tr><th>NuMVC</th><td>56</td><td>57</td><td>57</td><td>57</td><td>58</td><td>57</td></tr>
+<tr><th>FastWClq</th><td>48</td><td>48</td><td>48</td><td>47</td><td>46</td><td>48</td></tr>
+<tr><th>AMC</th><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+</table></details>
+<details id="frb59-26-3">
+<summary>frb59-26-3 · 58 / 59</summary>
+<p>1534 vertices, 1049729 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb59-frb59-26-3-clq-b">NPBench</a> lists 59 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>57</td><td>58</td><td>58</td><td>58</td><td>58</td><td>58</td></tr>
+<tr><th>NuMVC</th><td>57</td><td>56</td><td>57</td><td>56</td><td>57</td><td>57</td></tr>
+<tr><th>FastWClq</th><td>46</td><td>48</td><td>47</td><td>48</td><td>47</td><td>47</td></tr>
+<tr><th>AMC</th><td>43</td><td>43</td><td>43</td><td>43</td><td>43</td><td>43</td></tr>
+</table></details>
+<details id="frb59-26-4">
+<summary>frb59-26-4 · 58 / 59</summary>
+<p>1534 vertices, 1048800 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb59-frb59-26-4-clq-b">NPBench</a> lists 59 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>58</td><td>58</td><td>58</td><td>58</td><td>59</td><td>58</td></tr>
+<tr><th>NuMVC</th><td>57</td><td>57</td><td>56</td><td>57</td><td>57</td><td>57</td></tr>
+<tr><th>FastWClq</th><td>47</td><td>49</td><td>47</td><td>49</td><td>49</td><td>49</td></tr>
+<tr><th>AMC</th><td>42</td><td>42</td><td>42</td><td>42</td><td>42</td><td>42</td></tr>
+</table></details>
+<details id="keller6">
+<summary>keller6 · 55 / 59</summary>
+<p>3361 vertices, 4619898 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-keller6-keller6-clq-b">NPBench</a> lists 59 as a lower bound.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>55</td><td>56</td><td>54</td><td>56</td><td>54</td><td>55</td></tr>
+<tr><th>NuMVC</th><td>57</td><td>55</td><td>59</td><td>57</td><td>57</td><td>57</td></tr>
+<tr><th>FastWClq</th><td>44</td><td>49</td><td>43</td><td>42</td><td>43</td><td>43</td></tr>
+<tr><th>AMC</th><td>37</td><td>37</td><td>37</td><td>37</td><td>37</td><td>37</td></tr>
+</table></details>
+<h3>Target reached</h3>
+<details id="C1000.9">
+<summary>C1000.9 · 68 / 68</summary>
+<p>1000 vertices, 450079 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-c1000-9-c1000-9-clq">NPBench</a> lists 68 as a lower bound.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>68</td><td>68</td><td>68</td><td>68</td><td>68</td><td>68</td></tr>
+<tr><th>NuMVC</th><td>68</td><td>67</td><td>68</td><td>67</td><td>68</td><td>68</td></tr>
+<tr><th>FastWClq</th><td>58</td><td>60</td><td>58</td><td>57</td><td>63</td><td>58</td></tr>
+<tr><th>AMC</th><td>52</td><td>51</td><td>51</td><td>51</td><td>51</td><td>51</td></tr>
+</table></details>
+<details id="C125.9">
+<summary>C125.9 · 34 / 34</summary>
+<p>125 vertices, 6963 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-c125-9-c125-9-clq">NPBench</a> lists 34 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>34</td><td>34</td><td>34</td><td>34</td><td>34</td><td>34</td></tr>
+<tr><th>NuMVC</th><td>34</td><td>34</td><td>34</td><td>34</td><td>34</td><td>34</td></tr>
+<tr><th>FastWClq</th><td>34</td><td>34</td><td>34</td><td>34</td><td>34</td><td>34</td></tr>
+<tr><th>AMC</th><td>33</td><td>33</td><td>33</td><td>34</td><td>33</td><td>33</td></tr>
+</table></details>
+<details id="C2000.5">
+<summary>C2000.5 · 16 / 16</summary>
+<p>2000 vertices, 999836 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-c2000-5-c2000-5-clq">NPBench</a> lists 16 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+<tr><th>NuMVC</th><td>16</td><td>15</td><td>15</td><td>15</td><td>16</td><td>15</td></tr>
+<tr><th>FastWClq</th><td>15</td><td>14</td><td>14</td><td>15</td><td>14</td><td>14</td></tr>
+<tr><th>AMC</th><td>10</td><td>10</td><td>10</td><td>10</td><td>10</td><td>10</td></tr>
+</table></details>
+<details id="C250.9">
+<summary>C250.9 · 44 / 44</summary>
+<p>250 vertices, 27984 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-c250-9-c250-9-clq">NPBench</a> lists 44 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>NuMVC</th><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>FastWClq</th><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>AMC</th><td>41</td><td>41</td><td>42</td><td>42</td><td>40</td><td>41</td></tr>
+</table></details>
+<details id="C500.9">
+<summary>C500.9 · 57 / 57</summary>
+<p>500 vertices, 112332 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-c500-9-c500-9-clq">NPBench</a> lists 57 as a lower bound.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>57</td><td>57</td><td>57</td><td>57</td><td>57</td><td>57</td></tr>
+<tr><th>NuMVC</th><td>57</td><td>57</td><td>57</td><td>57</td><td>57</td><td>57</td></tr>
+<tr><th>FastWClq</th><td>55</td><td>54</td><td>55</td><td>55</td><td>56</td><td>55</td></tr>
+<tr><th>AMC</th><td>51</td><td>49</td><td>50</td><td>52</td><td>50</td><td>50</td></tr>
+</table></details>
+<details id="DSJC1000.5">
+<summary>DSJC1000.5 · 15 / 15</summary>
+<p>1000 vertices, 249826 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-dsjc1000-dsjc1000-5-clq">NPBench</a> lists 15 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>15</td><td>15</td><td>15</td><td>15</td><td>15</td><td>15</td></tr>
+<tr><th>NuMVC</th><td>15</td><td>15</td><td>15</td><td>15</td><td>15</td><td>15</td></tr>
+<tr><th>FastWClq</th><td>14</td><td>13</td><td>14</td><td>14</td><td>13</td><td>14</td></tr>
+<tr><th>AMC</th><td>11</td><td>11</td><td>12</td><td>11</td><td>12</td><td>11</td></tr>
+</table></details>
+<details id="DSJC500.5">
+<summary>DSJC500.5 · 13 / 13</summary>
+<p>500 vertices, 62624 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-dsjc500-dsjc500-5-clq">NPBench</a> lists 13 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td></tr>
+<tr><th>NuMVC</th><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td></tr>
+<tr><th>FastWClq</th><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td></tr>
+<tr><th>AMC</th><td>12</td><td>12</td><td>11</td><td>12</td><td>12</td><td>12</td></tr>
+</table></details>
+<details id="MANN_a27">
+<summary>MANN_a27 · 126 / 126</summary>
+<p>378 vertices, 70551 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-mann-a27-mann-a27-clq-b">NPBench</a> lists 126 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>126</td><td>126</td><td>126</td><td>126</td><td>126</td><td>126</td></tr>
+<tr><th>NuMVC</th><td>126</td><td>126</td><td>126</td><td>126</td><td>126</td><td>126</td></tr>
+<tr><th>FastWClq</th><td>122</td><td>124</td><td>124</td><td>124</td><td>123</td><td>124</td></tr>
+<tr><th>AMC</th><td>125</td><td>125</td><td>125</td><td>125</td><td>125</td><td>125</td></tr>
+</table></details>
+<details id="MANN_a45">
+<summary>MANN_a45 · 345 / 345</summary>
+<p>1035 vertices, 533115 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-mann-a45-mann-a45-clq-b">NPBench</a> lists 345 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>345</td><td>345</td><td>345</td><td>345</td><td>345</td><td>345</td></tr>
+<tr><th>NuMVC</th><td>344</td><td>344</td><td>344</td><td>344</td><td>344</td><td>344</td></tr>
+<tr><th>FastWClq</th><td>332</td><td>332</td><td>332</td><td>332</td><td>333</td><td>332</td></tr>
+<tr><th>AMC</th><td>342</td><td>342</td><td>342</td><td>342</td><td>342</td><td>342</td></tr>
+</table></details>
+<details id="MANN_a81">
+<summary>MANN_a81 · 1100 / 1100</summary>
+<p>3321 vertices, 5506380 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-mann-a81-mann-a81-clq-b">NPBench</a> lists 1100 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>1100</td><td>1098</td><td>1100</td><td>1100</td><td>1098</td><td>1100</td></tr>
+<tr><th>NuMVC</th><td>1097</td><td>1097</td><td>1098</td><td>1097</td><td>1098</td><td>1097</td></tr>
+<tr><th>FastWClq</th><td>1080</td><td>1080</td><td>1080</td><td>1080</td><td>1080</td><td>1080</td></tr>
+<tr><th>AMC</th><td>1096</td><td>1096</td><td>1096</td><td>1096</td><td>1096</td><td>1096</td></tr>
+</table></details>
+<details id="MANN_a9">
+<summary>MANN_a9 · 16 / 16</summary>
+<p>45 vertices, 918 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-mann-a9-mann-a9-clq-b">NPBench</a> lists 16 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+<tr><th>NuMVC</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+<tr><th>FastWClq</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+<tr><th>AMC</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+</table></details>
+<details id="brock200_1">
+<summary>brock200_1 · 21 / 21</summary>
+<p>200 vertices, 14834 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-brock200-brock200-1-clq-b">NPBench</a> lists 21 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td></tr>
+<tr><th>NuMVC</th><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td></tr>
+<tr><th>FastWClq</th><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td></tr>
+<tr><th>AMC</th><td>19</td><td>19</td><td>19</td><td>19</td><td>19</td><td>19</td></tr>
+</table></details>
+<details id="brock200_2">
+<summary>brock200_2 · 12 / 12</summary>
+<p>200 vertices, 9876 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-brock200-brock200-2-clq-b">NPBench</a> lists 12 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td></tr>
+<tr><th>NuMVC</th><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td></tr>
+<tr><th>FastWClq</th><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td></tr>
+<tr><th>AMC</th><td>10</td><td>10</td><td>10</td><td>10</td><td>10</td><td>10</td></tr>
+</table></details>
+<details id="brock200_3">
+<summary>brock200_3 · 15 / 15</summary>
+<p>200 vertices, 12048 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-brock200-brock200-3-clq-b">NPBench</a> lists 15 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>15</td><td>15</td><td>15</td><td>15</td><td>15</td><td>15</td></tr>
+<tr><th>NuMVC</th><td>15</td><td>15</td><td>15</td><td>15</td><td>14</td><td>15</td></tr>
+<tr><th>FastWClq</th><td>15</td><td>15</td><td>15</td><td>15</td><td>15</td><td>15</td></tr>
+<tr><th>AMC</th><td>12</td><td>13</td><td>12</td><td>12</td><td>13</td><td>12</td></tr>
+</table></details>
+<details id="brock200_4">
+<summary>brock200_4 · 17 / 17</summary>
+<p>200 vertices, 13089 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-brock200-brock200-4-clq-b">NPBench</a> lists 17 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>17</td><td>17</td><td>17</td><td>17</td><td>17</td><td>17</td></tr>
+<tr><th>NuMVC</th><td>16</td><td>17</td><td>16</td><td>17</td><td>17</td><td>17</td></tr>
+<tr><th>FastWClq</th><td>17</td><td>17</td><td>17</td><td>17</td><td>17</td><td>17</td></tr>
+<tr><th>AMC</th><td>15</td><td>15</td><td>16</td><td>15</td><td>15</td><td>15</td></tr>
+</table></details>
+<details id="brock400_1">
+<summary>brock400_1 · 27 / 27</summary>
+<p>400 vertices, 59723 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-brock400-brock400-1-clq-b">NPBench</a> lists 27 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>27</td><td>27</td><td>27</td><td>27</td><td>27</td><td>27</td></tr>
+<tr><th>NuMVC</th><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td></tr>
+<tr><th>FastWClq</th><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td></tr>
+<tr><th>AMC</th><td>22</td><td>22</td><td>24</td><td>23</td><td>24</td><td>23</td></tr>
+</table></details>
+<details id="brock400_2">
+<summary>brock400_2 · 29 / 29</summary>
+<p>400 vertices, 59786 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-brock400-brock400-2-clq-b">NPBench</a> lists 29 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>29</td><td>29</td><td>29</td><td>29</td><td>29</td><td>29</td></tr>
+<tr><th>NuMVC</th><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td></tr>
+<tr><th>FastWClq</th><td>25</td><td>25</td><td>25</td><td>25</td><td>24</td><td>25</td></tr>
+<tr><th>AMC</th><td>23</td><td>24</td><td>23</td><td>23</td><td>23</td><td>23</td></tr>
+</table></details>
+<details id="brock400_3">
+<summary>brock400_3 · 31 / 31</summary>
+<p>400 vertices, 59681 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-brock400-brock400-3-clq-b">NPBench</a> lists 31 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>31</td><td>31</td><td>31</td><td>31</td><td>31</td><td>31</td></tr>
+<tr><th>NuMVC</th><td>25</td><td>25</td><td>31</td><td>25</td><td>25</td><td>25</td></tr>
+<tr><th>FastWClq</th><td>31</td><td>31</td><td>25</td><td>31</td><td>24</td><td>31</td></tr>
+<tr><th>AMC</th><td>22</td><td>22</td><td>24</td><td>23</td><td>22</td><td>22</td></tr>
+</table></details>
+<details id="brock400_4">
+<summary>brock400_4 · 33 / 33</summary>
+<p>400 vertices, 59765 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-brock400-brock400-4-clq-b">NPBench</a> lists 33 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>33</td><td>33</td><td>33</td><td>33</td><td>33</td><td>33</td></tr>
+<tr><th>NuMVC</th><td>25</td><td>25</td><td>25</td><td>33</td><td>33</td><td>25</td></tr>
+<tr><th>FastWClq</th><td>25</td><td>24</td><td>33</td><td>25</td><td>33</td><td>25</td></tr>
+<tr><th>AMC</th><td>22</td><td>23</td><td>22</td><td>22</td><td>23</td><td>22</td></tr>
+</table></details>
+<details id="brock800_1">
+<summary>brock800_1 · 23 / 23</summary>
+<p>800 vertices, 207505 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-brock800-brock800-1-clq-b">NPBench</a> lists 23 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>23</td><td>23</td><td>23</td><td>23</td><td>23</td><td>23</td></tr>
+<tr><th>NuMVC</th><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td></tr>
+<tr><th>FastWClq</th><td>20</td><td>19</td><td>20</td><td>19</td><td>20</td><td>20</td></tr>
+<tr><th>AMC</th><td>17</td><td>18</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+</table></details>
+<details id="brock800_2">
+<summary>brock800_2 · 24 / 24</summary>
+<p>800 vertices, 208166 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-brock800-brock800-2-clq-b">NPBench</a> lists 24 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>24</td><td>24</td><td>24</td><td>24</td><td>24</td><td>24</td></tr>
+<tr><th>NuMVC</th><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td></tr>
+<tr><th>FastWClq</th><td>20</td><td>20</td><td>20</td><td>20</td><td>20</td><td>20</td></tr>
+<tr><th>AMC</th><td>16</td><td>17</td><td>16</td><td>15</td><td>17</td><td>16</td></tr>
+</table></details>
+<details id="brock800_3">
+<summary>brock800_3 · 25 / 25</summary>
+<p>800 vertices, 207333 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-brock800-brock800-3-clq-b">NPBench</a> lists 25 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td></tr>
+<tr><th>NuMVC</th><td>22</td><td>22</td><td>22</td><td>22</td><td>22</td><td>22</td></tr>
+<tr><th>FastWClq</th><td>20</td><td>19</td><td>20</td><td>20</td><td>20</td><td>20</td></tr>
+<tr><th>AMC</th><td>14</td><td>17</td><td>16</td><td>15</td><td>15</td><td>15</td></tr>
+</table></details>
+<details id="brock800_4">
+<summary>brock800_4 · 26 / 26</summary>
+<p>800 vertices, 207643 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-brock800-brock800-4-clq-b">NPBench</a> lists 26 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>26</td><td>26</td><td>26</td><td>26</td><td>26</td><td>26</td></tr>
+<tr><th>NuMVC</th><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td></tr>
+<tr><th>FastWClq</th><td>20</td><td>20</td><td>20</td><td>20</td><td>21</td><td>20</td></tr>
+<tr><th>AMC</th><td>16</td><td>16</td><td>17</td><td>17</td><td>17</td><td>17</td></tr>
+</table></details>
+<details id="c-fat200-1">
+<summary>c-fat200-1 · 12 / 12</summary>
+<p>200 vertices, 1534 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-c-fat200-c-fat200-1-clq-b">NPBench</a> lists 12 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td></tr>
+<tr><th>NuMVC</th><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td></tr>
+<tr><th>FastWClq</th><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td></tr>
+<tr><th>AMC</th><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td></tr>
+</table></details>
+<details id="c-fat200-2">
+<summary>c-fat200-2 · 24 / 24</summary>
+<p>200 vertices, 3235 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-c-fat200-c-fat200-2-clq-b">NPBench</a> lists 24 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>24</td><td>24</td><td>24</td><td>24</td><td>24</td><td>24</td></tr>
+<tr><th>NuMVC</th><td>24</td><td>24</td><td>24</td><td>24</td><td>24</td><td>24</td></tr>
+<tr><th>FastWClq</th><td>24</td><td>24</td><td>24</td><td>24</td><td>24</td><td>24</td></tr>
+<tr><th>AMC</th><td>24</td><td>24</td><td>24</td><td>24</td><td>24</td><td>24</td></tr>
+</table></details>
+<details id="c-fat200-5">
+<summary>c-fat200-5 · 58 / 58</summary>
+<p>200 vertices, 8473 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-c-fat200-c-fat200-5-clq-b">NPBench</a> lists 58 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>58</td><td>58</td><td>58</td><td>58</td><td>58</td><td>58</td></tr>
+<tr><th>NuMVC</th><td>58</td><td>58</td><td>58</td><td>58</td><td>58</td><td>58</td></tr>
+<tr><th>FastWClq</th><td>58</td><td>58</td><td>58</td><td>58</td><td>58</td><td>58</td></tr>
+<tr><th>AMC</th><td>58</td><td>58</td><td>58</td><td>58</td><td>58</td><td>58</td></tr>
+</table></details>
+<details id="c-fat500-1">
+<summary>c-fat500-1 · 14 / 14</summary>
+<p>500 vertices, 4459 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-c-fat500-c-fat500-1-clq-b">NPBench</a> lists 14 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td></tr>
+<tr><th>NuMVC</th><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td></tr>
+<tr><th>FastWClq</th><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td></tr>
+<tr><th>AMC</th><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td></tr>
+</table></details>
+<details id="c-fat500-10">
+<summary>c-fat500-10 · 126 / 126</summary>
+<p>500 vertices, 46627 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-c-fat500-c-fat500-10-clq-b">NPBench</a> lists 126 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>126</td><td>126</td><td>126</td><td>126</td><td>126</td><td>126</td></tr>
+<tr><th>NuMVC</th><td>126</td><td>126</td><td>126</td><td>126</td><td>126</td><td>126</td></tr>
+<tr><th>FastWClq</th><td>126</td><td>126</td><td>126</td><td>126</td><td>126</td><td>126</td></tr>
+<tr><th>AMC</th><td>126</td><td>126</td><td>126</td><td>126</td><td>126</td><td>126</td></tr>
+</table></details>
+<details id="c-fat500-2">
+<summary>c-fat500-2 · 26 / 26</summary>
+<p>500 vertices, 9139 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-c-fat500-c-fat500-2-clq-b">NPBench</a> lists 26 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>26</td><td>26</td><td>26</td><td>26</td><td>26</td><td>26</td></tr>
+<tr><th>NuMVC</th><td>26</td><td>26</td><td>26</td><td>26</td><td>26</td><td>26</td></tr>
+<tr><th>FastWClq</th><td>26</td><td>26</td><td>26</td><td>26</td><td>26</td><td>26</td></tr>
+<tr><th>AMC</th><td>26</td><td>26</td><td>26</td><td>26</td><td>26</td><td>26</td></tr>
+</table></details>
+<details id="c-fat500-5">
+<summary>c-fat500-5 · 64 / 64</summary>
+<p>500 vertices, 23191 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-c-fat500-c-fat500-5-clq-b">NPBench</a> lists 64 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>64</td><td>64</td><td>64</td><td>64</td><td>64</td><td>64</td></tr>
+<tr><th>NuMVC</th><td>64</td><td>64</td><td>64</td><td>64</td><td>64</td><td>64</td></tr>
+<tr><th>FastWClq</th><td>64</td><td>64</td><td>64</td><td>64</td><td>64</td><td>64</td></tr>
+<tr><th>AMC</th><td>64</td><td>64</td><td>64</td><td>64</td><td>64</td><td>64</td></tr>
+</table></details>
+<details id="frb30-15-1">
+<summary>frb30-15-1 · 30 / 30</summary>
+<p>450 vertices, 83198 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb30-frb30-15-1-clq-b">NPBench</a> lists 30 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>NuMVC</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>FastWClq</th><td>28</td><td>28</td><td>28</td><td>27</td><td>30</td><td>28</td></tr>
+<tr><th>AMC</th><td>25</td><td>25</td><td>24</td><td>24</td><td>25</td><td>25</td></tr>
+</table></details>
+<details id="frb30-15-2">
+<summary>frb30-15-2 · 30 / 30</summary>
+<p>450 vertices, 83151 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb30-frb30-15-2-clq-b">NPBench</a> lists 30 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>NuMVC</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>FastWClq</th><td>28</td><td>28</td><td>28</td><td>28</td><td>28</td><td>28</td></tr>
+<tr><th>AMC</th><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td></tr>
+</table></details>
+<details id="frb30-15-3">
+<summary>frb30-15-3 · 30 / 30</summary>
+<p>450 vertices, 83216 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb30-frb30-15-3-clq-b">NPBench</a> lists 30 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>NuMVC</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>FastWClq</th><td>27</td><td>28</td><td>28</td><td>28</td><td>27</td><td>28</td></tr>
+<tr><th>AMC</th><td>25</td><td>26</td><td>25</td><td>26</td><td>25</td><td>25</td></tr>
+</table></details>
+<details id="frb30-15-4">
+<summary>frb30-15-4 · 30 / 30</summary>
+<p>450 vertices, 83194 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb30-frb30-15-4-clq-b">NPBench</a> lists 30 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>NuMVC</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>FastWClq</th><td>28</td><td>28</td><td>29</td><td>28</td><td>28</td><td>28</td></tr>
+<tr><th>AMC</th><td>26</td><td>25</td><td>26</td><td>26</td><td>27</td><td>26</td></tr>
+</table></details>
+<details id="frb30-15-5">
+<summary>frb30-15-5 · 30 / 30</summary>
+<p>450 vertices, 83231 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb30-frb30-15-5-clq-b">NPBench</a> lists 30 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>NuMVC</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>FastWClq</th><td>28</td><td>28</td><td>29</td><td>28</td><td>28</td><td>28</td></tr>
+<tr><th>AMC</th><td>25</td><td>26</td><td>26</td><td>27</td><td>26</td><td>26</td></tr>
+</table></details>
+<details id="frb35-17-1">
+<summary>frb35-17-1 · 35 / 35</summary>
+<p>595 vertices, 148859 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb35-frb35-17-1-clq-b">NPBench</a> lists 35 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td></tr>
+<tr><th>NuMVC</th><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td></tr>
+<tr><th>FastWClq</th><td>32</td><td>32</td><td>31</td><td>32</td><td>31</td><td>32</td></tr>
+<tr><th>AMC</th><td>27</td><td>28</td><td>28</td><td>27</td><td>27</td><td>27</td></tr>
+</table></details>
+<details id="frb35-17-2">
+<summary>frb35-17-2 · 35 / 35</summary>
+<p>595 vertices, 148868 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb35-frb35-17-2-clq-b">NPBench</a> lists 35 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td></tr>
+<tr><th>NuMVC</th><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td></tr>
+<tr><th>FastWClq</th><td>32</td><td>32</td><td>31</td><td>32</td><td>32</td><td>32</td></tr>
+<tr><th>AMC</th><td>26</td><td>27</td><td>27</td><td>28</td><td>30</td><td>27</td></tr>
+</table></details>
+<details id="frb35-17-3">
+<summary>frb35-17-3 · 35 / 35</summary>
+<p>595 vertices, 148784 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb35-frb35-17-3-clq-b">NPBench</a> lists 35 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td></tr>
+<tr><th>NuMVC</th><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td></tr>
+<tr><th>FastWClq</th><td>32</td><td>32</td><td>32</td><td>32</td><td>32</td><td>32</td></tr>
+<tr><th>AMC</th><td>28</td><td>29</td><td>28</td><td>27</td><td>28</td><td>28</td></tr>
+</table></details>
+<details id="frb35-17-4">
+<summary>frb35-17-4 · 35 / 35</summary>
+<p>595 vertices, 148873 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb35-frb35-17-4-clq-b">NPBench</a> lists 35 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td></tr>
+<tr><th>NuMVC</th><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td></tr>
+<tr><th>FastWClq</th><td>33</td><td>31</td><td>32</td><td>32</td><td>31</td><td>32</td></tr>
+<tr><th>AMC</th><td>27</td><td>28</td><td>29</td><td>28</td><td>28</td><td>28</td></tr>
+</table></details>
+<details id="frb35-17-5">
+<summary>frb35-17-5 · 35 / 35</summary>
+<p>595 vertices, 148572 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb35-frb35-17-5-clq-b">NPBench</a> lists 35 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td></tr>
+<tr><th>NuMVC</th><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td></tr>
+<tr><th>FastWClq</th><td>33</td><td>32</td><td>33</td><td>32</td><td>33</td><td>33</td></tr>
+<tr><th>AMC</th><td>26</td><td>27</td><td>27</td><td>27</td><td>30</td><td>27</td></tr>
+</table></details>
+<details id="frb40-19-1">
+<summary>frb40-19-1 · 40 / 40</summary>
+<p>760 vertices, 247106 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb40-frb40-19-1-clq-b">NPBench</a> lists 40 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td></tr>
+<tr><th>NuMVC</th><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td></tr>
+<tr><th>FastWClq</th><td>36</td><td>36</td><td>36</td><td>35</td><td>35</td><td>36</td></tr>
+<tr><th>AMC</th><td>31</td><td>32</td><td>31</td><td>31</td><td>31</td><td>31</td></tr>
+</table></details>
+<details id="frb40-19-2">
+<summary>frb40-19-2 · 40 / 40</summary>
+<p>760 vertices, 247157 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb40-frb40-19-2-clq-b">NPBench</a> lists 40 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td></tr>
+<tr><th>NuMVC</th><td>39</td><td>39</td><td>40</td><td>39</td><td>39</td><td>39</td></tr>
+<tr><th>FastWClq</th><td>35</td><td>36</td><td>35</td><td>35</td><td>36</td><td>35</td></tr>
+<tr><th>AMC</th><td>31</td><td>31</td><td>31</td><td>31</td><td>32</td><td>31</td></tr>
+</table></details>
+<details id="frb40-19-3">
+<summary>frb40-19-3 · 40 / 40</summary>
+<p>760 vertices, 247325 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb40-frb40-19-3-clq-b">NPBench</a> lists 40 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td></tr>
+<tr><th>NuMVC</th><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td></tr>
+<tr><th>FastWClq</th><td>35</td><td>35</td><td>36</td><td>35</td><td>35</td><td>35</td></tr>
+<tr><th>AMC</th><td>32</td><td>32</td><td>32</td><td>33</td><td>32</td><td>32</td></tr>
+</table></details>
+<details id="frb40-19-4">
+<summary>frb40-19-4 · 40 / 40</summary>
+<p>760 vertices, 246815 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb40-frb40-19-4-clq-b">NPBench</a> lists 40 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td></tr>
+<tr><th>NuMVC</th><td>40</td><td>39</td><td>39</td><td>40</td><td>40</td><td>40</td></tr>
+<tr><th>FastWClq</th><td>35</td><td>36</td><td>35</td><td>35</td><td>36</td><td>35</td></tr>
+<tr><th>AMC</th><td>29</td><td>30</td><td>29</td><td>28</td><td>29</td><td>29</td></tr>
+</table></details>
+<details id="frb40-19-5">
+<summary>frb40-19-5 · 40 / 40</summary>
+<p>760 vertices, 246801 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb40-frb40-19-5-clq-b">NPBench</a> lists 40 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>40</td><td>40</td><td>40</td><td>40</td><td>39</td><td>40</td></tr>
+<tr><th>NuMVC</th><td>39</td><td>39</td><td>39</td><td>39</td><td>39</td><td>39</td></tr>
+<tr><th>FastWClq</th><td>35</td><td>35</td><td>35</td><td>36</td><td>35</td><td>35</td></tr>
+<tr><th>AMC</th><td>30</td><td>29</td><td>29</td><td>30</td><td>31</td><td>30</td></tr>
+</table></details>
+<details id="frb45-21-1">
+<summary>frb45-21-1 · 45 / 45</summary>
+<p>945 vertices, 386854 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb45-frb45-21-1-clq-b">NPBench</a> lists 45 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>45</td><td>45</td><td>45</td><td>45</td><td>45</td><td>45</td></tr>
+<tr><th>NuMVC</th><td>44</td><td>45</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>FastWClq</th><td>38</td><td>38</td><td>38</td><td>36</td><td>36</td><td>38</td></tr>
+<tr><th>AMC</th><td>34</td><td>34</td><td>34</td><td>34</td><td>34</td><td>34</td></tr>
+</table></details>
+<details id="frb45-21-2">
+<summary>frb45-21-2 · 45 / 45</summary>
+<p>945 vertices, 387416 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb45-frb45-21-2-clq-b">NPBench</a> lists 45 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>45</td><td>45</td><td>45</td><td>44</td><td>45</td><td>45</td></tr>
+<tr><th>NuMVC</th><td>44</td><td>45</td><td>44</td><td>45</td><td>45</td><td>45</td></tr>
+<tr><th>FastWClq</th><td>39</td><td>38</td><td>39</td><td>37</td><td>38</td><td>38</td></tr>
+<tr><th>AMC</th><td>32</td><td>33</td><td>33</td><td>32</td><td>32</td><td>32</td></tr>
+</table></details>
+<details id="frb45-21-3">
+<summary>frb45-21-3 · 45 / 45</summary>
+<p>945 vertices, 387795 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb45-frb45-21-3-clq-b">NPBench</a> lists 45 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>45</td><td>45</td><td>45</td><td>45</td><td>45</td><td>45</td></tr>
+<tr><th>NuMVC</th><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>FastWClq</th><td>36</td><td>39</td><td>39</td><td>37</td><td>38</td><td>38</td></tr>
+<tr><th>AMC</th><td>33</td><td>33</td><td>34</td><td>32</td><td>32</td><td>33</td></tr>
+</table></details>
+<details id="frb45-21-4">
+<summary>frb45-21-4 · 45 / 45</summary>
+<p>945 vertices, 387491 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb45-frb45-21-4-clq-b">NPBench</a> lists 45 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>45</td><td>45</td><td>45</td><td>45</td><td>45</td><td>45</td></tr>
+<tr><th>NuMVC</th><td>44</td><td>44</td><td>44</td><td>44</td><td>45</td><td>44</td></tr>
+<tr><th>FastWClq</th><td>37</td><td>39</td><td>38</td><td>37</td><td>39</td><td>38</td></tr>
+<tr><th>AMC</th><td>35</td><td>31</td><td>32</td><td>32</td><td>34</td><td>32</td></tr>
+</table></details>
+<details id="frb45-21-5">
+<summary>frb45-21-5 · 45 / 45</summary>
+<p>945 vertices, 387461 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb45-frb45-21-5-clq-b">NPBench</a> lists 45 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>45</td><td>44</td><td>45</td><td>45</td><td>45</td><td>45</td></tr>
+<tr><th>NuMVC</th><td>44</td><td>44</td><td>45</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>FastWClq</th><td>37</td><td>38</td><td>39</td><td>37</td><td>37</td><td>37</td></tr>
+<tr><th>AMC</th><td>36</td><td>34</td><td>36</td><td>35</td><td>33</td><td>35</td></tr>
+</table></details>
+<details id="frb50-23-1">
+<summary>frb50-23-1 · 50 / 50</summary>
+<p>1150 vertices, 580603 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb50-frb50-23-1-clq-b">NPBench</a> lists 50 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>50</td><td>50</td><td>49</td><td>50</td><td>50</td><td>50</td></tr>
+<tr><th>NuMVC</th><td>49</td><td>48</td><td>48</td><td>49</td><td>48</td><td>48</td></tr>
+<tr><th>FastWClq</th><td>41</td><td>42</td><td>42</td><td>41</td><td>41</td><td>41</td></tr>
+<tr><th>AMC</th><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td><td>35</td></tr>
+</table></details>
+<details id="frb50-23-4">
+<summary>frb50-23-4 · 50 / 50</summary>
+<p>1150 vertices, 580417 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb50-frb50-23-4-clq-b">NPBench</a> lists 50 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>50</td><td>50</td><td>50</td><td>50</td><td>50</td><td>50</td></tr>
+<tr><th>NuMVC</th><td>49</td><td>50</td><td>50</td><td>48</td><td>48</td><td>49</td></tr>
+<tr><th>FastWClq</th><td>42</td><td>42</td><td>42</td><td>42</td><td>41</td><td>42</td></tr>
+<tr><th>AMC</th><td>38</td><td>38</td><td>38</td><td>38</td><td>38</td><td>38</td></tr>
+</table></details>
+<details id="frb50-23-5">
+<summary>frb50-23-5 · 50 / 50</summary>
+<p>1150 vertices, 580640 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb50-frb50-23-5-clq-b">NPBench</a> lists 50 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>50</td><td>50</td><td>50</td><td>50</td><td>50</td><td>50</td></tr>
+<tr><th>NuMVC</th><td>49</td><td>50</td><td>49</td><td>49</td><td>48</td><td>49</td></tr>
+<tr><th>FastWClq</th><td>41</td><td>40</td><td>42</td><td>41</td><td>44</td><td>41</td></tr>
+<tr><th>AMC</th><td>38</td><td>38</td><td>38</td><td>38</td><td>38</td><td>38</td></tr>
+</table></details>
+<details id="frb53-24-3">
+<summary>frb53-24-3 · 53 / 53</summary>
+<p>1272 vertices, 714229 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb53-frb53-24-3-clq-b">NPBench</a> lists 53 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>53</td><td>52</td><td>53</td><td>53</td><td>53</td><td>53</td></tr>
+<tr><th>NuMVC</th><td>51</td><td>51</td><td>51</td><td>51</td><td>51</td><td>51</td></tr>
+<tr><th>FastWClq</th><td>44</td><td>43</td><td>43</td><td>44</td><td>43</td><td>43</td></tr>
+<tr><th>AMC</th><td>39</td><td>39</td><td>39</td><td>39</td><td>39</td><td>39</td></tr>
+</table></details>
+<details id="frb53-24-5">
+<summary>frb53-24-5 · 53 / 53</summary>
+<p>1272 vertices, 714130 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb53-frb53-24-5-clq-b">NPBench</a> lists 53 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>53</td><td>53</td><td>52</td><td>53</td><td>53</td><td>53</td></tr>
+<tr><th>NuMVC</th><td>51</td><td>51</td><td>51</td><td>51</td><td>51</td><td>51</td></tr>
+<tr><th>FastWClq</th><td>43</td><td>44</td><td>43</td><td>44</td><td>43</td><td>43</td></tr>
+<tr><th>AMC</th><td>39</td><td>39</td><td>39</td><td>39</td><td>39</td><td>39</td></tr>
+</table></details>
+<details id="frb56-25-5">
+<summary>frb56-25-5 · 56 / 56</summary>
+<p>1400 vertices, 869699 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb56-frb56-25-5-clq-b">NPBench</a> lists 56 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>56</td><td>56</td><td>56</td><td>56</td><td>56</td><td>56</td></tr>
+<tr><th>NuMVC</th><td>54</td><td>54</td><td>53</td><td>54</td><td>54</td><td>54</td></tr>
+<tr><th>FastWClq</th><td>46</td><td>45</td><td>46</td><td>47</td><td>44</td><td>46</td></tr>
+<tr><th>AMC</th><td>39</td><td>39</td><td>39</td><td>39</td><td>39</td><td>39</td></tr>
+</table></details>
+<details id="frb59-26-5">
+<summary>frb59-26-5 · 59 / 59</summary>
+<p>1534 vertices, 1049829 edges.
+<a href="https://npbench.roars.dev/search/collection/bhoslib-clique/#bhoslib-clique-frb59-frb59-26-5-clq-b">NPBench</a> lists 59 as a author-reported optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>59</td><td>58</td><td>59</td><td>59</td><td>59</td><td>59</td></tr>
+<tr><th>NuMVC</th><td>57</td><td>57</td><td>57</td><td>57</td><td>57</td><td>57</td></tr>
+<tr><th>FastWClq</th><td>48</td><td>48</td><td>48</td><td>48</td><td>48</td><td>48</td></tr>
+<tr><th>AMC</th><td>37</td><td>37</td><td>37</td><td>37</td><td>37</td><td>37</td></tr>
+</table></details>
+<details id="gen200_p0.9_44">
+<summary>gen200_p0.9_44 · 44 / 44</summary>
+<p>200 vertices, 17910 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-gen200-gen200-p0-9-44-clq">NPBench</a> lists 44 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>NuMVC</th><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>FastWClq</th><td>43</td><td>41</td><td>40</td><td>43</td><td>40</td><td>41</td></tr>
+<tr><th>AMC</th><td>37</td><td>37</td><td>36</td><td>35</td><td>37</td><td>37</td></tr>
+</table></details>
+<details id="gen200_p0.9_55">
+<summary>gen200_p0.9_55 · 55 / 55</summary>
+<p>200 vertices, 17910 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-gen200-gen200-p0-9-55-clq">NPBench</a> lists 55 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td></tr>
+<tr><th>NuMVC</th><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td></tr>
+<tr><th>FastWClq</th><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td></tr>
+<tr><th>AMC</th><td>39</td><td>55</td><td>41</td><td>39</td><td>40</td><td>40</td></tr>
+</table></details>
+<details id="gen400_p0.9_55">
+<summary>gen400_p0.9_55 · 55 / 55</summary>
+<p>400 vertices, 71820 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-gen400-gen400-p0-9-55-clq">NPBench</a> lists 55 as a lower bound.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td></tr>
+<tr><th>NuMVC</th><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td><td>55</td></tr>
+<tr><th>FastWClq</th><td>50</td><td>52</td><td>50</td><td>51</td><td>50</td><td>50</td></tr>
+<tr><th>AMC</th><td>48</td><td>47</td><td>50</td><td>48</td><td>47</td><td>48</td></tr>
+</table></details>
+<details id="gen400_p0.9_65">
+<summary>gen400_p0.9_65 · 65 / 65</summary>
+<p>400 vertices, 71820 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-gen400-gen400-p0-9-65-clq">NPBench</a> lists 65 as a lower bound.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>65</td><td>65</td><td>65</td><td>65</td><td>65</td><td>65</td></tr>
+<tr><th>NuMVC</th><td>65</td><td>65</td><td>65</td><td>65</td><td>65</td><td>65</td></tr>
+<tr><th>FastWClq</th><td>53</td><td>65</td><td>54</td><td>61</td><td>55</td><td>55</td></tr>
+<tr><th>AMC</th><td>49</td><td>46</td><td>54</td><td>47</td><td>47</td><td>47</td></tr>
+</table></details>
+<details id="gen400_p0.9_75">
+<summary>gen400_p0.9_75 · 75 / 75</summary>
+<p>400 vertices, 71820 edges.
+<a href="https://npbench.roars.dev/search/collection/color-additional-cliques/#color-additional-cliques-gen400-gen400-p0-9-75-clq">NPBench</a> lists 75 as a lower bound.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>75</td><td>75</td><td>75</td><td>75</td><td>75</td><td>75</td></tr>
+<tr><th>NuMVC</th><td>75</td><td>75</td><td>75</td><td>75</td><td>75</td><td>75</td></tr>
+<tr><th>FastWClq</th><td>75</td><td>75</td><td>75</td><td>75</td><td>75</td><td>75</td></tr>
+<tr><th>AMC</th><td>51</td><td>52</td><td>49</td><td>49</td><td>48</td><td>49</td></tr>
+</table></details>
+<details id="hamming10-2">
+<summary>hamming10-2 · 512 / 512</summary>
+<p>1024 vertices, 518656 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-hamming10-hamming10-2-clq-b">NPBench</a> lists 512 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>512</td><td>512</td><td>512</td><td>512</td><td>512</td><td>512</td></tr>
+<tr><th>NuMVC</th><td>512</td><td>512</td><td>512</td><td>512</td><td>512</td><td>512</td></tr>
+<tr><th>FastWClq</th><td>512</td><td>512</td><td>512</td><td>512</td><td>512</td><td>512</td></tr>
+<tr><th>AMC</th><td>512</td><td>512</td><td>512</td><td>512</td><td>512</td><td>512</td></tr>
+</table></details>
+<details id="hamming10-4">
+<summary>hamming10-4 · 40 / 40</summary>
+<p>1024 vertices, 434176 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-hamming10-hamming10-4-clq-b">NPBench</a> lists 40 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td></tr>
+<tr><th>NuMVC</th><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td></tr>
+<tr><th>FastWClq</th><td>36</td><td>33</td><td>34</td><td>35</td><td>34</td><td>34</td></tr>
+<tr><th>AMC</th><td>32</td><td>32</td><td>32</td><td>32</td><td>32</td><td>32</td></tr>
+</table></details>
+<details id="hamming6-2">
+<summary>hamming6-2 · 32 / 32</summary>
+<p>64 vertices, 1824 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-hamming6-hamming6-2-clq-b">NPBench</a> lists 32 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>32</td><td>32</td><td>32</td><td>32</td><td>32</td><td>32</td></tr>
+<tr><th>NuMVC</th><td>32</td><td>32</td><td>32</td><td>32</td><td>32</td><td>32</td></tr>
+<tr><th>FastWClq</th><td>32</td><td>32</td><td>32</td><td>32</td><td>32</td><td>32</td></tr>
+<tr><th>AMC</th><td>32</td><td>32</td><td>32</td><td>32</td><td>32</td><td>32</td></tr>
+</table></details>
+<details id="hamming6-4">
+<summary>hamming6-4 · 4 / 4</summary>
+<p>64 vertices, 704 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-hamming6-hamming6-4-clq-b">NPBench</a> lists 4 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td></tr>
+<tr><th>NuMVC</th><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td></tr>
+<tr><th>FastWClq</th><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td></tr>
+<tr><th>AMC</th><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td></tr>
+</table></details>
+<details id="hamming8-2">
+<summary>hamming8-2 · 128 / 128</summary>
+<p>256 vertices, 31616 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-hamming8-hamming8-2-clq-b">NPBench</a> lists 128 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>128</td><td>128</td><td>128</td><td>128</td><td>128</td><td>128</td></tr>
+<tr><th>NuMVC</th><td>128</td><td>128</td><td>128</td><td>128</td><td>128</td><td>128</td></tr>
+<tr><th>FastWClq</th><td>128</td><td>128</td><td>128</td><td>128</td><td>128</td><td>128</td></tr>
+<tr><th>AMC</th><td>128</td><td>128</td><td>128</td><td>128</td><td>128</td><td>128</td></tr>
+</table></details>
+<details id="hamming8-4">
+<summary>hamming8-4 · 16 / 16</summary>
+<p>256 vertices, 20864 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-hamming8-hamming8-4-clq-b">NPBench</a> lists 16 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+<tr><th>NuMVC</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+<tr><th>FastWClq</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+<tr><th>AMC</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+</table></details>
+<details id="johnson16-2-4">
+<summary>johnson16-2-4 · 8 / 8</summary>
+<p>120 vertices, 5460 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-johnson16-johnson16-2-4-clq-b">NPBench</a> lists 8 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td></tr>
+<tr><th>NuMVC</th><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td></tr>
+<tr><th>FastWClq</th><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td></tr>
+<tr><th>AMC</th><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td></tr>
+</table></details>
+<details id="johnson32-2-4">
+<summary>johnson32-2-4 · 16 / 16</summary>
+<p>496 vertices, 107880 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-johnson32-johnson32-2-4-clq-b">NPBench</a> lists 16 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+<tr><th>NuMVC</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+<tr><th>FastWClq</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+<tr><th>AMC</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+</table></details>
+<details id="johnson8-2-4">
+<summary>johnson8-2-4 · 4 / 4</summary>
+<p>28 vertices, 210 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-johnson8-johnson8-2-4-clq-b">NPBench</a> lists 4 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td></tr>
+<tr><th>NuMVC</th><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td></tr>
+<tr><th>FastWClq</th><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td></tr>
+<tr><th>AMC</th><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td></tr>
+</table></details>
+<details id="johnson8-4-4">
+<summary>johnson8-4-4 · 14 / 14</summary>
+<p>70 vertices, 1855 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-johnson8-johnson8-4-4-clq-b">NPBench</a> lists 14 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td></tr>
+<tr><th>NuMVC</th><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td></tr>
+<tr><th>FastWClq</th><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td></tr>
+<tr><th>AMC</th><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td><td>14</td></tr>
+</table></details>
+<details id="keller4">
+<summary>keller4 · 11 / 11</summary>
+<p>171 vertices, 9435 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-keller4-keller4-clq-b">NPBench</a> lists 11 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td></tr>
+<tr><th>NuMVC</th><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td></tr>
+<tr><th>FastWClq</th><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td></tr>
+<tr><th>AMC</th><td>11</td><td>10</td><td>10</td><td>9</td><td>9</td><td>10</td></tr>
+</table></details>
+<details id="keller5">
+<summary>keller5 · 27 / 27</summary>
+<p>776 vertices, 225990 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-keller5-keller5-clq-b">NPBench</a> lists 27 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>27</td><td>27</td><td>27</td><td>27</td><td>27</td><td>27</td></tr>
+<tr><th>NuMVC</th><td>27</td><td>27</td><td>27</td><td>27</td><td>27</td><td>27</td></tr>
+<tr><th>FastWClq</th><td>27</td><td>25</td><td>27</td><td>25</td><td>27</td><td>27</td></tr>
+<tr><th>AMC</th><td>17</td><td>17</td><td>17</td><td>18</td><td>17</td><td>17</td></tr>
+</table></details>
+<details id="p_hat1000-1">
+<summary>p_hat1000-1 · 10 / 10</summary>
+<p>1000 vertices, 122253 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat1000-p-hat1000-1-clq-b">NPBench</a> lists 10 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>10</td><td>10</td><td>10</td><td>10</td><td>10</td><td>10</td></tr>
+<tr><th>NuMVC</th><td>10</td><td>10</td><td>10</td><td>10</td><td>10</td><td>10</td></tr>
+<tr><th>FastWClq</th><td>10</td><td>10</td><td>10</td><td>10</td><td>10</td><td>10</td></tr>
+<tr><th>AMC</th><td>9</td><td>9</td><td>9</td><td>9</td><td>9</td><td>9</td></tr>
+</table></details>
+<details id="p_hat1000-2">
+<summary>p_hat1000-2 · 46 / 46</summary>
+<p>1000 vertices, 244799 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat1000-p-hat1000-2-clq-b">NPBench</a> lists 46 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>46</td><td>46</td><td>46</td><td>46</td><td>46</td><td>46</td></tr>
+<tr><th>NuMVC</th><td>46</td><td>46</td><td>46</td><td>46</td><td>46</td><td>46</td></tr>
+<tr><th>FastWClq</th><td>42</td><td>43</td><td>42</td><td>45</td><td>41</td><td>42</td></tr>
+<tr><th>AMC</th><td>42</td><td>40</td><td>44</td><td>41</td><td>43</td><td>42</td></tr>
+</table></details>
+<details id="p_hat1000-3">
+<summary>p_hat1000-3 · 68 / 68</summary>
+<p>1000 vertices, 371746 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat1000-p-hat1000-3-clq-b">NPBench</a> lists 68 as a lower bound.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>68</td><td>68</td><td>68</td><td>68</td><td>68</td><td>68</td></tr>
+<tr><th>NuMVC</th><td>68</td><td>68</td><td>68</td><td>68</td><td>68</td><td>68</td></tr>
+<tr><th>FastWClq</th><td>61</td><td>61</td><td>61</td><td>58</td><td>61</td><td>61</td></tr>
+<tr><th>AMC</th><td>59</td><td>59</td><td>60</td><td>60</td><td>57</td><td>59</td></tr>
+</table></details>
+<details id="p_hat1500-1">
+<summary>p_hat1500-1 · 12 / 12</summary>
+<p>1500 vertices, 284923 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat1500-p-hat1500-1-clq-b">NPBench</a> lists 12 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td></tr>
+<tr><th>NuMVC</th><td>11</td><td>12</td><td>11</td><td>12</td><td>11</td><td>11</td></tr>
+<tr><th>FastWClq</th><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td></tr>
+<tr><th>AMC</th><td>11</td><td>10</td><td>9</td><td>9</td><td>9</td><td>9</td></tr>
+</table></details>
+<details id="p_hat1500-2">
+<summary>p_hat1500-2 · 65 / 65</summary>
+<p>1500 vertices, 568960 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat1500-p-hat1500-2-clq-b">NPBench</a> lists 65 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>65</td><td>65</td><td>65</td><td>65</td><td>65</td><td>65</td></tr>
+<tr><th>NuMVC</th><td>65</td><td>65</td><td>65</td><td>65</td><td>65</td><td>65</td></tr>
+<tr><th>FastWClq</th><td>56</td><td>59</td><td>61</td><td>58</td><td>60</td><td>59</td></tr>
+<tr><th>AMC</th><td>54</td><td>54</td><td>54</td><td>54</td><td>54</td><td>54</td></tr>
+</table></details>
+<details id="p_hat1500-3">
+<summary>p_hat1500-3 · 94 / 94</summary>
+<p>1500 vertices, 847244 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat1500-p-hat1500-3-clq-b">NPBench</a> lists 94 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>94</td><td>94</td><td>94</td><td>94</td><td>94</td><td>94</td></tr>
+<tr><th>NuMVC</th><td>94</td><td>94</td><td>94</td><td>94</td><td>94</td><td>94</td></tr>
+<tr><th>FastWClq</th><td>90</td><td>83</td><td>82</td><td>91</td><td>80</td><td>83</td></tr>
+<tr><th>AMC</th><td>75</td><td>75</td><td>75</td><td>75</td><td>75</td><td>75</td></tr>
+</table></details>
+<details id="p_hat300-1">
+<summary>p_hat300-1 · 8 / 8</summary>
+<p>300 vertices, 10933 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat300-p-hat300-1-clq-b">NPBench</a> lists 8 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td></tr>
+<tr><th>NuMVC</th><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td></tr>
+<tr><th>FastWClq</th><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td></tr>
+<tr><th>AMC</th><td>8</td><td>8</td><td>8</td><td>8</td><td>7</td><td>8</td></tr>
+</table></details>
+<details id="p_hat300-2">
+<summary>p_hat300-2 · 25 / 25</summary>
+<p>300 vertices, 21928 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat300-p-hat300-2-clq-b">NPBench</a> lists 25 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td></tr>
+<tr><th>NuMVC</th><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td></tr>
+<tr><th>FastWClq</th><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td></tr>
+<tr><th>AMC</th><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td><td>25</td></tr>
+</table></details>
+<details id="p_hat300-3">
+<summary>p_hat300-3 · 36 / 36</summary>
+<p>300 vertices, 33390 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat300-p-hat300-3-clq-b">NPBench</a> lists 36 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td></tr>
+<tr><th>NuMVC</th><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td></tr>
+<tr><th>FastWClq</th><td>36</td><td>36</td><td>35</td><td>36</td><td>36</td><td>36</td></tr>
+<tr><th>AMC</th><td>35</td><td>34</td><td>35</td><td>35</td><td>36</td><td>35</td></tr>
+</table></details>
+<details id="p_hat500-1">
+<summary>p_hat500-1 · 9 / 9</summary>
+<p>500 vertices, 31569 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat500-p-hat500-1-clq-b">NPBench</a> lists 9 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>9</td><td>9</td><td>9</td><td>9</td><td>9</td><td>9</td></tr>
+<tr><th>NuMVC</th><td>9</td><td>9</td><td>9</td><td>9</td><td>9</td><td>9</td></tr>
+<tr><th>FastWClq</th><td>9</td><td>9</td><td>9</td><td>9</td><td>9</td><td>9</td></tr>
+<tr><th>AMC</th><td>9</td><td>9</td><td>9</td><td>9</td><td>9</td><td>9</td></tr>
+</table></details>
+<details id="p_hat500-2">
+<summary>p_hat500-2 · 36 / 36</summary>
+<p>500 vertices, 62946 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat500-p-hat500-2-clq-b">NPBench</a> lists 36 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td></tr>
+<tr><th>NuMVC</th><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td></tr>
+<tr><th>FastWClq</th><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td></tr>
+<tr><th>AMC</th><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td><td>36</td></tr>
+</table></details>
+<details id="p_hat500-3">
+<summary>p_hat500-3 · 50 / 50</summary>
+<p>500 vertices, 93800 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat500-p-hat500-3-clq-b">NPBench</a> lists 50 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>50</td><td>50</td><td>50</td><td>50</td><td>50</td><td>50</td></tr>
+<tr><th>NuMVC</th><td>50</td><td>50</td><td>50</td><td>50</td><td>50</td><td>50</td></tr>
+<tr><th>FastWClq</th><td>49</td><td>50</td><td>49</td><td>49</td><td>49</td><td>49</td></tr>
+<tr><th>AMC</th><td>49</td><td>49</td><td>49</td><td>48</td><td>49</td><td>49</td></tr>
+</table></details>
+<details id="p_hat700-1">
+<summary>p_hat700-1 · 11 / 11</summary>
+<p>700 vertices, 60999 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat700-p-hat700-1-clq-b">NPBench</a> lists 11 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td></tr>
+<tr><th>NuMVC</th><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td></tr>
+<tr><th>FastWClq</th><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td><td>11</td></tr>
+<tr><th>AMC</th><td>9</td><td>10</td><td>9</td><td>9</td><td>9</td><td>9</td></tr>
+</table></details>
+<details id="p_hat700-2">
+<summary>p_hat700-2 · 44 / 44</summary>
+<p>700 vertices, 121728 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat700-p-hat700-2-clq-b">NPBench</a> lists 44 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>NuMVC</th><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>FastWClq</th><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>AMC</th><td>42</td><td>42</td><td>44</td><td>43</td><td>43</td><td>43</td></tr>
+</table></details>
+<details id="p_hat700-3">
+<summary>p_hat700-3 · 62 / 62</summary>
+<p>700 vertices, 183010 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-p-hat700-p-hat700-3-clq-b">NPBench</a> lists 62 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>62</td><td>62</td><td>62</td><td>62</td><td>62</td><td>62</td></tr>
+<tr><th>NuMVC</th><td>62</td><td>62</td><td>62</td><td>62</td><td>62</td><td>62</td></tr>
+<tr><th>FastWClq</th><td>62</td><td>62</td><td>62</td><td>61</td><td>61</td><td>62</td></tr>
+<tr><th>AMC</th><td>58</td><td>57</td><td>57</td><td>58</td><td>58</td><td>58</td></tr>
+</table></details>
+<details id="san1000">
+<summary>san1000 · 15 / 15</summary>
+<p>1000 vertices, 250500 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-san1000-san1000-clq-b">NPBench</a> lists 15 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>15</td><td>15</td><td>15</td><td>15</td><td>15</td><td>15</td></tr>
+<tr><th>NuMVC</th><td>15</td><td>15</td><td>15</td><td>15</td><td>15</td><td>15</td></tr>
+<tr><th>FastWClq</th><td>10</td><td>15</td><td>10</td><td>15</td><td>15</td><td>15</td></tr>
+<tr><th>AMC</th><td>8</td><td>8</td><td>9</td><td>9</td><td>8</td><td>8</td></tr>
+</table></details>
+<details id="san200_0.7_1">
+<summary>san200_0.7_1 · 30 / 30</summary>
+<p>200 vertices, 13930 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-san200-san200-0-7-1-clq-b">NPBench</a> lists 30 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>NuMVC</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>FastWClq</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>AMC</th><td>17</td><td>17</td><td>16</td><td>30</td><td>17</td><td>17</td></tr>
+</table></details>
+<details id="san200_0.7_2">
+<summary>san200_0.7_2 · 18 / 18</summary>
+<p>200 vertices, 13930 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-san200-san200-0-7-2-clq-b">NPBench</a> lists 18 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>18</td><td>18</td><td>18</td><td>18</td><td>18</td><td>18</td></tr>
+<tr><th>NuMVC</th><td>18</td><td>18</td><td>18</td><td>18</td><td>18</td><td>18</td></tr>
+<tr><th>FastWClq</th><td>18</td><td>18</td><td>18</td><td>18</td><td>18</td><td>18</td></tr>
+<tr><th>AMC</th><td>13</td><td>14</td><td>13</td><td>12</td><td>14</td><td>13</td></tr>
+</table></details>
+<details id="san200_0.9_1">
+<summary>san200_0.9_1 · 70 / 70</summary>
+<p>200 vertices, 17910 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-san200-san200-0-9-1-clq-b">NPBench</a> lists 70 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>70</td><td>70</td><td>70</td><td>70</td><td>70</td><td>70</td></tr>
+<tr><th>NuMVC</th><td>70</td><td>70</td><td>70</td><td>70</td><td>70</td><td>70</td></tr>
+<tr><th>FastWClq</th><td>70</td><td>70</td><td>70</td><td>70</td><td>70</td><td>70</td></tr>
+<tr><th>AMC</th><td>45</td><td>45</td><td>45</td><td>45</td><td>45</td><td>45</td></tr>
+</table></details>
+<details id="san200_0.9_2">
+<summary>san200_0.9_2 · 60 / 60</summary>
+<p>200 vertices, 17910 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-san200-san200-0-9-2-clq-b">NPBench</a> lists 60 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>60</td><td>60</td><td>60</td><td>60</td><td>60</td><td>60</td></tr>
+<tr><th>NuMVC</th><td>60</td><td>60</td><td>60</td><td>60</td><td>60</td><td>60</td></tr>
+<tr><th>FastWClq</th><td>60</td><td>60</td><td>60</td><td>60</td><td>60</td><td>60</td></tr>
+<tr><th>AMC</th><td>39</td><td>39</td><td>39</td><td>39</td><td>39</td><td>39</td></tr>
+</table></details>
+<details id="san200_0.9_3">
+<summary>san200_0.9_3 · 44 / 44</summary>
+<p>200 vertices, 17910 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-san200-san200-0-9-3-clq-b">NPBench</a> lists 44 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>NuMVC</th><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>FastWClq</th><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td><td>44</td></tr>
+<tr><th>AMC</th><td>34</td><td>35</td><td>35</td><td>34</td><td>35</td><td>35</td></tr>
+</table></details>
+<details id="san400_0.5_1">
+<summary>san400_0.5_1 · 13 / 13</summary>
+<p>400 vertices, 39900 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-san400-san400-0-5-1-clq-b">NPBench</a> lists 13 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td></tr>
+<tr><th>NuMVC</th><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td></tr>
+<tr><th>FastWClq</th><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td></tr>
+<tr><th>AMC</th><td>9</td><td>8</td><td>9</td><td>9</td><td>9</td><td>9</td></tr>
+</table></details>
+<details id="san400_0.7_1">
+<summary>san400_0.7_1 · 40 / 40</summary>
+<p>400 vertices, 55860 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-san400-san400-0-7-1-clq-b">NPBench</a> lists 40 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td></tr>
+<tr><th>NuMVC</th><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td></tr>
+<tr><th>FastWClq</th><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td></tr>
+<tr><th>AMC</th><td>22</td><td>22</td><td>22</td><td>22</td><td>21</td><td>22</td></tr>
+</table></details>
+<details id="san400_0.7_2">
+<summary>san400_0.7_2 · 30 / 30</summary>
+<p>400 vertices, 55860 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-san400-san400-0-7-2-clq-b">NPBench</a> lists 30 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>NuMVC</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>FastWClq</th><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td><td>30</td></tr>
+<tr><th>AMC</th><td>18</td><td>18</td><td>18</td><td>17</td><td>18</td><td>18</td></tr>
+</table></details>
+<details id="san400_0.7_3">
+<summary>san400_0.7_3 · 22 / 22</summary>
+<p>400 vertices, 55860 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-san400-san400-0-7-3-clq-b">NPBench</a> lists 22 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>22</td><td>22</td><td>22</td><td>22</td><td>22</td><td>22</td></tr>
+<tr><th>NuMVC</th><td>22</td><td>22</td><td>22</td><td>22</td><td>22</td><td>22</td></tr>
+<tr><th>FastWClq</th><td>22</td><td>22</td><td>22</td><td>22</td><td>22</td><td>22</td></tr>
+<tr><th>AMC</th><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td><td>16</td></tr>
+</table></details>
+<details id="san400_0.9_1">
+<summary>san400_0.9_1 · 100 / 100</summary>
+<p>400 vertices, 71820 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-san400-san400-0-9-1-clq-b">NPBench</a> lists 100 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>100</td><td>100</td><td>100</td><td>100</td><td>100</td><td>100</td></tr>
+<tr><th>NuMVC</th><td>100</td><td>100</td><td>100</td><td>100</td><td>100</td><td>100</td></tr>
+<tr><th>FastWClq</th><td>100</td><td>100</td><td>100</td><td>100</td><td>100</td><td>100</td></tr>
+<tr><th>AMC</th><td>100</td><td>54</td><td>54</td><td>100</td><td>54</td><td>54</td></tr>
+</table></details>
+<details id="sanr200_0.7">
+<summary>sanr200_0.7 · 18 / 18</summary>
+<p>200 vertices, 13868 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-sanr200-sanr200-0-7-clq-b">NPBench</a> lists 18 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>18</td><td>18</td><td>18</td><td>18</td><td>18</td><td>18</td></tr>
+<tr><th>NuMVC</th><td>18</td><td>18</td><td>18</td><td>18</td><td>18</td><td>18</td></tr>
+<tr><th>FastWClq</th><td>18</td><td>18</td><td>18</td><td>18</td><td>18</td><td>18</td></tr>
+<tr><th>AMC</th><td>17</td><td>17</td><td>17</td><td>17</td><td>16</td><td>17</td></tr>
+</table></details>
+<details id="sanr200_0.9">
+<summary>sanr200_0.9 · 42 / 42</summary>
+<p>200 vertices, 17863 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-sanr200-sanr200-0-9-clq-b">NPBench</a> lists 42 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>42</td><td>42</td><td>42</td><td>42</td><td>42</td><td>42</td></tr>
+<tr><th>NuMVC</th><td>42</td><td>42</td><td>42</td><td>42</td><td>42</td><td>42</td></tr>
+<tr><th>FastWClq</th><td>42</td><td>42</td><td>42</td><td>42</td><td>42</td><td>42</td></tr>
+<tr><th>AMC</th><td>41</td><td>41</td><td>38</td><td>40</td><td>39</td><td>40</td></tr>
+</table></details>
+<details id="sanr400_0.5">
+<summary>sanr400_0.5 · 13 / 13</summary>
+<p>400 vertices, 39984 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-sanr400-sanr400-0-5-clq-b">NPBench</a> lists 13 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td></tr>
+<tr><th>NuMVC</th><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td></tr>
+<tr><th>FastWClq</th><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td></tr>
+<tr><th>AMC</th><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td><td>12</td></tr>
+</table></details>
+<details id="sanr400_0.7">
+<summary>sanr400_0.7 · 21 / 21</summary>
+<p>400 vertices, 55869 edges.
+<a href="https://npbench.roars.dev/search/collection/dimacs-ii-clique/#dimacs-ii-clique-sanr400-sanr400-0-7-clq-b">NPBench</a> lists 21 as a proven optimum.</p>
+<table><tr><th>Seed</th><th>101</th><th>102</th><th>103</th><th>104</th><th>105</th><th>Median</th></tr>
+<tr><th>CliqueFox</th><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td></tr>
+<tr><th>NuMVC</th><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td></tr>
+<tr><th>FastWClq</th><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td><td>21</td></tr>
+<tr><th>AMC</th><td>19</td><td>19</td><td>19</td><td>20</td><td>20</td><td>19</td></tr>
+</table></details>
+</html>

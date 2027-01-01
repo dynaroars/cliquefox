@@ -1,163 +1,32 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Verified maximum clique results for CliqueFox, NuMVC, FastWClq and AMC on NPBench graphs. Explore individual seeds, reference values and experiments.">
-<title>CliqueFox · Maximum clique benchmarks</title>
-<link rel="stylesheet" href="roars-ui.css">
-<link rel="stylesheet" href="site.css">
-<script defer src="data.js"></script>
-<script defer src="site.js"></script>
-<header>
-  <a class="brand" href="./index.html"><svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">
-    <path fill="#e3561a" d="M2 3 15 12 25 12 38 3 35 22 20 37 5 22Z"/>
-    <path fill="#ff9448" d="M2 3 20 21 38 3 25 12 15 12Z"/>
-    <path fill="var(--bg-color)" d="M5 22 14 22 20 32 26 22 35 22 20 37Z"/>
-    <path fill="currentColor" d="M16 32h8l-4 5ZM9 17l6 3-1 2ZM31 17l-6 3 1 2Z"/>
-  </svg>CliqueFox</a>
-  <nav><a href="#results" aria-current="page">Results</a><a href="#studies">Studies</a><a href="#literature">Literature</a><a href="https://github.com/dynaroars/maxclique">Code ↗</a></nav>
-</header>
-<main>
-<section id="results">
-  <div class="title"><h1>Maximum clique benchmarks</h1><a class="download" href="results.csv" download>↓ Results CSV</a></div>
-  <p class="intro">Median clique size over five seeds per graph.
-  Each solver gets one worker and one second.
-  Larger cliques win.</p>
-  <noscript>Open the <a href="results.csv">results table</a> or <a href="trials.csv">individual trials</a> without JavaScript.</noscript>
-  <div class="summary">
-    <div class="score">
-      <h2>NPBench targets reached</h2>
-      <div id="total"></div>
-      <div id="breakdown"></div>
-    </div>
-    <div>
-      <h2>CliqueFox head to head</h2>
-      <div class="chart head"><span>Opponent</span><span></span><span>Wins</span><span>Ties</span><span>Losses</span></div>
-      <div id="bars"></div>
-    </div>
-  </div>
-  <div class="controls">
-    <input id="query" type="search" placeholder="Search graphs…" aria-label="Search graphs">
-    <select id="family" aria-label="Family"><option value="">All families</option></select>
-    <select id="filter" aria-label="Show results"><option value="">All results</option><option value="gap">Below target</option><option value="met">At target</option><option value="lost">Behind a solver</option><option value="lead">Sole leader</option><option value="native">Full AMC runs</option></select>
-    <button id="reset">Reset</button>
-  </div>
-  <div class="caption"><span id="count" role="status"></span><span>Choose a graph for seed scores, hit rates, and sources.</span></div>
-  <div class="scroll">
-    <table id="board"><thead><tr></tr></thead><tbody></tbody></table>
-  </div>
-  <div class="pager"><span>Bold scores mark the best local median.</span>
-    <div><button id="prev" aria-label="Previous page">←</button><span id="page"></span><button id="next" aria-label="Next page">→</button></div>
-  </div>
-  <p class="hint">Gap = NPBench target minus CliqueFox median.
-  A target may be a proven optimum, an author-reported optimum, or a lower bound.
-  The ≥ symbol marks a lower bound and * marks an author report.</p>
-  <details id="method"><summary>Trial settings and verification</summary>
-    <p>The 31 December 2026 snapshot uses seeds 101–105 on an Intel Core i7-13700.
-    We used the same logical CPU for all four solvers on a given graph, in separate batches.
-    Other experiments shared the host during the CliqueFox refresh.
-    Input reading counts toward the one-second budget.
-    Conversion and verification happen outside it.
-    The time limits are approximate because solvers check their clocks at different intervals.</p>
-    <p>We reran CliqueFox in auto mode at commit <code>2d28777</code> and rechecked the saved NuMVC, FastWClq, and AMC trials.
-    NuMVC searches the complement.
-    FastWClq 2.0 uses unit weights and the published sampling parameters 4 and 64.
-    AMC uses the original sequential settings and stops after 25 stages or one second, whichever comes first.
-    Its checkpoint build prints the initial greedy clique and the best solution after each stage.
-    The last completed checkpoint is scored.
-    FastWClq prints improvements for the same purpose.
-    Its authors emphasize <a href="https://lcs.ios.ac.cn/~caisw/CLQ.html">large sparse graphs</a>, so these results on small and medium graphs have limited scope.</p>
-    <p>We checked each vertex list against the original normalized graph.
-    The <a href="trials.csv" download>trial CSV</a> includes one-based vertices, normalized SHA-256 digests, CPU assignments, and elapsed seconds.
-    Rows labeled <code>native</code> are separate full-length AMC runs.
-    Reference values and their status come from <a href="https://npbench.roars.dev/">NPBench</a>.</p>
-  </details>
-</section>
-<section id="studies">
-  <h2>What the trials show</h2>
-  <article>
-    <h3>How did the CliqueFox update affect results?</h3>
-    <p>We compared commits <code>e311c42</code> and <code>2d28777</code> using three seeds per graph and one second per run.
-    The revised solver reached the target in 301 of 363 runs, up from 234.
-    It found a larger clique in 124 paired runs, tied in 237, and found a smaller clique in two.</p>
-    <p>We retested the two losses using 12 fresh seeds per graph.
-    The median rose from 74 to 75 on C2000.9 and fell from 56 to 55.5 on keller6.</p>
-    <p><a href="audit.csv" download>Paired trials and retests ↓</a></p>
-  </article>
-  <article>
-    <h3>Does graph size predict the winner?</h3>
-    <p>This study used the earlier CliqueFox build.
-    Choosing CliqueFox through 425 vertices and NuMVC above that threshold gained five vertices in total over CliqueFox on 93 held-out graphs.
-    On the 12 disagreements, 11 fresh seeds turned seven into ties.
-    Both strategies then totaled 560 on those 12 graphs.</p>
-    <p><a href="selection.csv">Graph predictions ↓</a> · <a href="repeat.csv">Repeat medians ↓</a></p>
-  </article>
-  <article>
-    <h3>Do workers explore the same vertices?</h3>
-    <p>With the earlier build, cooperative workers returned the same clique in 99 of 108 trials.
-    Their current sets averaged 13.9% Jaccard overlap at matched times, compared with 12.1% for independent workers.
-    We sampled up to nine times per run on 12 graphs.
-    A set under repair can contain conflicts.</p>
-    <p><a href="workers.csv">Worker measurements ↓</a></p>
-  </article>
-  <article>
-    <h3>How much does the deadline affect AMC?</h3>
-    <p id="stageNote"></p>
-    <div class="scroll"><table><thead><tr><th>Graph</th><th>CliqueFox · 1 s</th><th>AMC · 1 s</th><th>AMC · 25 stages</th></tr></thead><tbody id="native"></tbody></table></div>
-    <p>The last column uses the uninstrumented solver.
-    These six graphs also appear in Table 1 of the <a href="https://roars.dev/pubs/bui2009parallel.pdf">2009 AMC paper</a>.</p>
-  </article>
-  <article>
-    <h3>Longer runs on hard graphs</h3>
-    <p>In <a href="https://github.com/dynaroars/npbench/blob/master/reports/endurance.md">NPBench’s separate endurance study</a>, an earlier CliqueFox build reached 79 on C2000.9 in five minutes, one above NuMVC.
-    On frb100-40 it reached 95 in 30 minutes, two below NuMVC.
-    These experiments used multiple workers and different seed groups, so they stay outside the one-second comparison.</p>
-  </article>
-</section>
-<section id="literature">
-  <h2>Recent research</h2>
-  <p class="intro">Published results use different hardware, objectives, and time limits.
-  The comparisons above use our own runs.</p>
-  <article>
-    <div class="date">December 2026 · Preprint</div>
-    <h3><a href="https://arxiv.org/abs/2607.11726">How far are dense graphs from a proof?</a></h3>
-    <p>Krpan and Povh report upper bounds of 73, 115, and 168 for C500.9, C1000.9, and C2000.9.
-    On C2000.9 the catalog lists a feasible clique of 80.
-    Track the upper bound separately so that reaching 80 does not imply an optimality proof.</p>
-  </article>
-  <article>
-    <div class="date">September 2026 · Preprint</div>
-    <h3><a href="https://arxiv.org/abs/2609.02804">A certificate for frb100-40</a></h3>
-    <p>Uğurlu verified an independent set of 100 and a partition proving optimality.
-    In the complementary clique graph the target is therefore 100.
-    None of 56 new runs per solver reproduced a certificate in the reported comparison.
-    At 71.75 hours per run, LibMVC-NuMVC reported vertex covers equivalent to clique sizes 98 (40 runs) and 97 (16 runs).
-    Compare that with our 30-minute result of 95 only as a measure of distance from the record.
-    The budgets and implementations differ.
-    For rare successes, report the number of attempts and the time to each target alongside the record.</p>
-  </article>
-  <article>
-    <div class="date">December 2025 · Preprint</div>
-    <h3><a href="https://arxiv.org/abs/2512.03419">Predicting which solver performs best</a></h3>
-    <p>Sharman and Hassini used 35 graph features and reported 88% first-choice accuracy on 34 test graphs.
-    Their score combines runtime and quality.
-    Our separate family evaluation held out each of 13 families in turn.
-    The tree lost 14 vertices on two brock graphs alone.
-    For the next comparison, include feature computation in the deadline and measure the cost of wrong choices alongside accuracy.</p>
-  </article>
-  <h3>Solver sources</h3>
-  <p><a href="https://github.com/dynaroars/maxclique/tree/master/cliquefox">CliqueFox</a> ·
-  <a href="https://github.com/dynaroars/maxclique/tree/master/src">AMC source</a> ·
-  <a href="https://roars.dev/pubs/bui2009parallel.pdf">Bui, Nguyen &amp; Rizzo (2009)</a> ·
-  <a href="https://arxiv.org/abs/1402.0584">NuMVC</a> ·
-  <a href="https://lcs.ios.ac.cn/~caisw/CLQ.html">FastWClq 2.0</a> ·
-  <a href="https://www.dcs.gla.ac.uk/~pat/maxWeightClique/papers/ijcai16-CR.pdf">Cai &amp; Lin (2016)</a></p>
-</section>
-</main>
-<footer>31 December 2026 · <a href="https://npbench.roars.dev/">NPBench</a> · <a href="trials.csv" download>All verified trials ↓</a> · <a href="#results">Back to results ↑</a></footer>
-<dialog id="detail" aria-labelledby="graphName">
-  <button id="close" aria-label="Close details">×</button>
-  <h2 id="graphName"></h2>
-  <div id="info"></div>
-</dialog>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CliqueFox</title>
+<link rel="stylesheet" href="https://roars.dev/files/org.css">
+<h1>CliqueFox</h1>
+<p><a href="https://github.com/dynaroars/cliquefox">GitHub</a> <a href="https://roars.dev">ROARS</a></p>
+<p>CliqueFox searches for a large clique, a set of vertices in which every pair shares an edge.
+It reads a DIMACS graph and returns the vertex IDs in JSON.</p>
+<h2>Results</h2>
+<p><a href="results.html">Results for 121 graphs</a> · <a href="results.csv">Medians</a> · <a href="trials.csv">Trials and cliques</a></p>
+<p>With one worker and one second per run, CliqueFox reached the target on 104 of 121 graphs by median clique size.
+NuMVC reached 79, FastWClq reached 53 and AMC reached 21.</p>
+<p>We used seeds 101–105 on an Intel Core i7-13700.
+We ran each solver on the same logical CPU for a given graph in separate batches.
+Other jobs shared the host.
+Input reading counts toward the budget, and time limits are approximate.
+We reran CliqueFox at <a href="https://github.com/dynaroars/cliquefox/commit/2d28777">2d28777</a> and checked all 2,450 vertex lists against the normalized graphs.
+The 30 full-length AMC trials labeled <code>native</code> are separate from the one-second comparison.</p>
+<h2>Run CliqueFox</h2>
+<pre>git clone https://github.com/dynaroars/cliquefox
+cd cliquefox
+make -C cliquefox test
+cliquefox/cliquefox graph.dimacs 10 42 --threads 4</pre>
+<p>The example uses ten seconds, seed 42 and four workers.</p>
+<h2>Experiments</h2>
+<p>In a <a href="audit.csv">separate comparison</a> against revision <code>e311c42</code>, CliqueFox found larger cliques in 124 of 363 paired trials, tied in 237 and lost two.
+On 12 fresh seeds per graph, the median rose from 74 to 75 on C2000.9 and fell from 56 to 55.5 on keller6.</p>
+<p>Earlier builds · <a href="selection.csv">Solver selection</a> · <a href="repeat.csv">Repeat trials</a> · <a href="workers.csv">Worker overlap</a></p>
+<p><a href="https://github.com/dynaroars/cliquefox/tree/master/bench">Experiments and reproduction instructions</a> · <a href="https://github.com/dynaroars/cliquefox/tree/master/survey">Maximum clique survey</a> · <a href="https://npbench.roars.dev/">NPBench</a></p>
 </html>

@@ -9,6 +9,7 @@ import re
 import shutil
 from statistics import median
 
+from render_results import render
 from compare import ROOT, NP, OUT, SEEDS, Edges, fox_build, graph_path, verify
 
 SITE = ROOT / 'docs'
@@ -97,8 +98,7 @@ def main():
     save('trials.csv', [t for group in trials for t in group])
     save('results.csv', [dict(**{k:r[k] for k in ('name','family','n','m','target','status')},
                                **{k:median(r[k]) for k in SOLVERS}, url=r['url']) for r in rows])
-    (SITE/'data.js').write_text('const graphs = [\n' + ',\n'.join(
-        json.dumps(r, separators=(',', ':')) for r in rows) + '\n];\n')
+    (SITE/'results.html').write_text('\n'.join(render()) + '\n')
     for key in SOLVERS:
         print(key, Counter((median(r['cliquefox'])>median(r[key])) -
                            (median(r['cliquefox'])<median(r[key])) for r in rows),
