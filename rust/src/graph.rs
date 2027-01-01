@@ -1,0 +1,190 @@
+use std::time::Instant;
+pub struct Graph {
+    pub n: usize,
+    pub words: usize,
+    pub last: u64,
+    pub degree: Vec<usize>,
+    edges: Vec<u64>,
+}
+
+#[inline]
+pub fn bits(mut mask: u64) -> impl Iterator<Item = usize> {
+    std::iter::from_fn(move || {
+        if mask == 0 {
+            return None;
+        }
+        let v = mask.trailing_zeros() as usize;
+        mask &= mask - 1;
+        Some(v)
+    })
+}
+
+#[inline]
+pub fn vertices(words: &[u64]) -> impl Iterator<Item = usize> + '_ {
+    words
+        .iter()
+        .enumerate()
+        .flat_map(|(i, &word)| bits(word).map(move |v| 64 * i + v))
+}
+
+#[inline]
+pub fn intersection(a: &[u64], b: &[u64]) -> usize {
+    a.iter()
+        .zip(b)
+        .map(|(a, b)| (a & b).count_ones() as usize)
+        .sum()
+}
+
+impl Graph {
+    fn new(n: usize) -> Result<Self, &'static str> {
+        let words = n.div_ceil(64);
+        let mut edges = Vec::new();
+        let len = n.checked_mul(words).ok_or("graph too large")?;
+        edges
+            .try_reserve_exact(len)
+            .map_err(|_| "graph too large")?;
+        edges.resize(len, 0);
+        Ok(Self {
+            n,
+            words,
+            last: u64::MAX >> ((64 - n % 64) % 64),
+            edges,
+            degree: vec![0; n],
+        })
+    }
+    #[inline]
+    pub fn row(&self, v: usize) -> &[u64] {
+        &self.edges[v * self.words..(v + 1) * self.words]
+    }
+    #[inline]
+    pub fn adjacent(&self, u: usize, v: usize) -> bool {
+        (self.edges[u * self.words + v / 64] >> (v % 64)) & 1 != 0
+    }
+    fn add(&mut self, u: usize, v: usize) {
+        if u == v || self.adjacent(u, v) {
+            return;
+        }
+        self.edges[u * self.words + v / 64] |= 1 << (v % 64);
+        self.edges[v * self.words + u / 64] |= 1 << (u % 64);
+        self.degree[u] += 1;
+        self.degree[v] += 1;
+    }
+    pub fn full(&self) -> Vec<u64> {
+        let mut all = vec![!0; self.words];
+        if let Some(x) = all.last_mut() {
+            *x = self.last
+        }
+        all
+    }
+
+    // Each record ends at a line boundary, including input read from a FIFO.
+    pub fn parse(mut data: &[u8]) -> Result<Self, &'static str> {
+        let mut result = None;
+        let (mut declared, mut count) = (0, 0);
+        loop {
+            while data.first().is_some_and(|&x| x <= b' ') {
+                data = &data[1..]
+            }
+            let Some((&kind, rest)) = data.split_first() else {
+                break;
+            };
+            data = rest;
+            if matches!(kind, b'c' | b'%') {
+                data = &data[data.iter().position(|&b| b == b'\n').unwrap_or(data.len())..];
+                continue;
+            }
+            if data.first().is_some_and(|&b| b > b' ') {
+                return Err("unexpected DIMACS record");
+            }
+            let error = match kind {
+                b'p' if result.is_none() => {
+                    horizontal(&mut data);
+                    data = data
+                        .strip_prefix(b"edge")
+                        .or_else(|| data.strip_prefix(b"col"))
+                        .ok_or("invalid DIMACS header")?;
+                    if !matches!(data.first(), Some(b' ' | b'\t')) {
+                        return Err("invalid DIMACS header");
+                    }
+                    let n = number(&mut data)?;
+                    declared = number(&mut data)?;
+                    result = Some(Self::new(n)?);
+                    "invalid DIMACS header"
+                }
+                b'e' => {
+                    let g = result.as_mut().ok_or("invalid DIMACS edge")?;
+                    let u = number(&mut data)?.wrapping_sub(1);
+                    let v = number(&mut data)?.wrapping_sub(1);
+                    if u >= g.n || v >= g.n {
+                        return Err("invalid DIMACS edge");
+                    }
+                    g.add(u, v);
+                    count += 1;
+                    "invalid DIMACS edge"
+                }
+                _ => return Err("unexpected DIMACS record"),
+            };
+            horizontal(&mut data);
+            if !matches!(data.first(), None | Some(b'\n' | b'\r')) {
+                return Err(error);
+            }
+        }
+        if count != declared {
+            eprintln!("warning: DIMACS header declares {declared} edges, read {count}")
+        }
+        result.ok_or("missing DIMACS header")
+    }
+
+    pub fn overlap(&self, cutoff: Instant) -> Vec<usize> {
+        let mut score = vec![0.; self.n];
+        for (u, s) in score.iter_mut().enumerate() {
+            if u % 16 == 0 && Instant::now() >= cutoff {
+                return Vec::new();
+            }
+            let row = self.row(u);
+            let (mut common, mut degrees) = (0, 0);
+            for v in vertices(row) {
+                common += intersection(row, self.row(v));
+                degrees += self.degree[v];
+            }
+            *s = common as f64 / self.degree[u].max(1) as f64 - degrees as f64 / self.n as f64;
+        }
+        if score.iter().sum::<f64>() > 0. {
+            return Vec::new();
+        }
+        let mut order: Vec<_> = (0..self.n).collect();
+        order.sort_unstable_by(|&u, &v| score[u].total_cmp(&score[v]));
+        let mut rank = vec![0; self.n];
+        for (i, v) in order.into_iter().enumerate() {
+            rank[v] = i;
+        }
+        rank
+    }
+}
+
+#[inline]
+fn horizontal(data: &mut &[u8]) {
+    while matches!(data.first(), Some(b' ' | b'\t')) {
+        *data = &data[1..];
+    }
+}
+#[inline]
+fn number(data: &mut &[u8]) -> Result<usize, &'static str> {
+    horizontal(data);
+    if data.first() == Some(&b'+') {
+        *data = &data[1..]
+    }
+    let len = data.len();
+    let mut x = 0usize;
+    while let Some(&c @ b'0'..=b'9') = data.first() {
+        x = x * 10 + (c - b'0') as usize;
+        if x > i32::MAX as usize {
+            return Err("DIMACS integer overflow");
+        }
+        *data = &data[1..];
+    }
+    if data.len() == len || data.first().is_some_and(|&c| c > b' ') {
+        return Err("invalid DIMACS integer");
+    }
+    Ok(x)
+}
