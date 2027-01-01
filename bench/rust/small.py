@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import combinations, product
 from pathlib import Path
 
-BINARY = Path(__file__).resolve().parents[1] / "target/release/cliquefox"
+BINARY = Path(__file__).resolve().parents[2] / "target/release/cliquefox"
 
 
 def optimum(vertices, edges):

@@ -61,7 +61,7 @@ The [checker](check.py) verifies the graph hashes, CPU assignments, seeds, trial
 
 ## Grouped search
 
-The [original Rust port](../../README.md) at `13021b5` checks the neighbors of a group in order to find conflicts after each move.
+The [original Rust port](../README.md) at `13021b5` checks the neighbors of a group in order to find conflicts after each move.
 The update at `868ecca` uses a 32-bit mask for each group when there are at most 64 groups of at most 32 values and the processor supports AVX2 and BMI2.
 We intersect the masks for a proposed value with the current assignment, then list the conflicts in the same order as the original solver.
 The table uses at most 512 KiB shared by the workers.
@@ -85,7 +85,7 @@ The median ratio of updated to original loop time was 0.878.
 
 ## Reproduce the experiment
 
-Run these commands from the `rust` directory.
+Run these commands from the repository root.
 Set `GRAPHS` to the directory containing the 121 normalized DIMACS graphs if the sibling NPBench checkout is unavailable.
 We used Rust 1.101.0 with the native CPU flags on Taco.
 The CPU numbers in the benchmark scripts reflect its topology.
@@ -101,12 +101,12 @@ To recheck the archived cliques, omit the binary argument.
 Each command checks one archive against the graph files and its score table.
 
 ```sh
-BENCH_DIR=bench/coverage/original python3 bench/coverage/check.py 1 --original
+BENCH_DIR=bench/rust/coverage/original python3 bench/rust/coverage/check.py 1 --original
 for run in single reference; do
-    BENCH_DIR=bench/coverage/$run python3 bench/coverage/check.py 1
+    BENCH_DIR=bench/rust/coverage/$run python3 bench/rust/coverage/check.py 1
 done
 for run in parallel final16; do
-    BENCH_DIR=bench/coverage/$run python3 bench/coverage/check.py 16
+    BENCH_DIR=bench/rust/coverage/$run python3 bench/rust/coverage/check.py 16
 done
 ```
 
@@ -115,13 +115,13 @@ The checker exports the largest clique found within the deadline for each graph,
 
 ```sh
 export BENCH_DIR="$(mktemp -d)"
-python3 bench/coverage/check.py 16 target/release/cliquefox --witnesses "$BENCH_DIR/witnesses.csv"
+python3 bench/rust/coverage/check.py 16 target/release/cliquefox --witnesses "$BENCH_DIR/witnesses.csv"
 ```
 
 To repeat the fixed-work test, extract the original Rust source to a temporary directory.
 
 ```sh
 before="$(mktemp -d)"
-git archive 13021b5 src Cargo.toml Cargo.lock | tar xf - -C "$before"
-python3 bench/coverage/work.py "$before" "$before/work.csv"
+git archive 13021b5:rust src Cargo.toml Cargo.lock | tar xf - -C "$before"
+python3 bench/rust/coverage/work.py "$before" "$before/work.csv"
 ```

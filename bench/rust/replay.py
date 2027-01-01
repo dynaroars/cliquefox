@@ -9,9 +9,9 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-GRAPHS = Path(os.getenv("GRAPHS", ROOT.parents[1] / "npbench/build/graphs")).resolve()
-with (ROOT.parent / "docs/results.csv").open() as f:
+ROOT = Path(__file__).resolve().parents[2]
+GRAPHS = Path(os.getenv("GRAPHS", ROOT.parent / "npbench/build/graphs")).resolve()
+with (ROOT / "docs/results.csv").open() as f:
     NAMES = [r["name"] for r in csv.DictReader(f)]
 
 
@@ -27,7 +27,7 @@ def build(folder):
     src = folder / "src"
     shutil.copytree(ROOT / "src", src)
     for name in ("cliquefox.cpp", "parallel.hpp"):
-        shutil.copy(ROOT.parent / "cliquefox" / name, folder)
+        shutil.copy(ROOT / "legacy/cliquefox" / name, folder)
     replace(src / "rng.rs", "pub struct Rng(", "pub struct Rng(pub ")
     replace(
         cpp,
@@ -143,7 +143,7 @@ if __name__ == "__main__":
                     lambda pair: replay(folder, *pair), [(g, s) for g in NAMES for s in (720001, 720002)]
                 )
             )
-    with (ROOT / "bench/replay.csv").open("w") as f:
+    with (ROOT / "bench/rust/replay.csv").open("w") as f:
         writer = csv.DictWriter(f, fieldnames=rows[0], lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)

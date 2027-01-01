@@ -11,8 +11,8 @@ from time import monotonic
 
 from replay import GRAPHS, NAMES, ROOT
 
-BINS = {"cpp": ROOT.parent / "cliquefox/cliquefox-cpp", "rust": ROOT / "target/release/cliquefox"}
-HERE = Path(os.environ.get("BENCH_DIR", ROOT / "bench"))
+BINS = {"cpp": ROOT / "legacy/cliquefox/cliquefox-cpp", "rust": ROOT / "target/release/cliquefox"}
+HERE = Path(os.environ.get("BENCH_DIR", ROOT / "bench/rust"))
 RAW = HERE / "raw"
 CPUS = [*range(0, 16, 2), *range(16, 24)]
 FOCUS = [

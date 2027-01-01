@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 
-BINARY = Path(os.environ.get('CLIQUEFOX_BINARY', Path(__file__).with_name('cliquefox'))).resolve()
+BINARY = Path(os.environ.get('CLIQUEFOX_BINARY', Path(__file__).resolve().parents[1] / 'target/release/cliquefox')).resolve()
 
 
 class CliqueFoxTests(unittest.TestCase):

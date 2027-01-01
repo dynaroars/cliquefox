@@ -12,9 +12,9 @@ from statistics import mean, median
 from run import BINS, GRAPHS, HERE, RAW, ROOT, SUITES, digest, schedule
 
 ARCHIVE = HERE / "timed.jsonl.gz"
-with (ROOT.parent / "docs/results.csv").open() as f:
+with (ROOT / "docs/results.csv").open() as f:
     TARGET = {r["name"]: int(r["target"]) for r in csv.DictReader(f)}
-with (ROOT.parent / "docs/trials.csv").open() as f:
+with (ROOT / "docs/trials.csv").open() as f:
     HASH = {r["graph"]: r["sha256"] for r in csv.DictReader(f)}
 
 

@@ -1,43 +1,21 @@
 # CliqueFox
 
-[Benchmark website](https://roars.dev/cliquefox/) · [Results](https://roars.dev/cliquefox/results.html) · [Median scores](docs/results.csv) · [Verified cliques](docs/trials.csv) · [Refresh the results](bench/README.md)
-
-Open `docs/index.html` directly or serve `docs/` as a static site.
-The results page compares CliqueFox, NuMVC, FastWClq, and AMC on NPBench graphs.
-Open a graph on the results page to inspect the five seeds, reference status, and original data source.
-
-## CliqueFox paper
-
-[Structure-Aware Local Search for Maximum Clique](paper/cliquefox.pdf) describes the search procedures and the paired audit of the two solver revisions.
-See the [Typst source](paper/) and [follow-up experiments](bench/FRONTIER.md).
-
-## Survey draft
-
-[The Maximum Clique Problem](survey/survey.pdf) reviews algorithms, benchmark collections, competitions, and the evidence behind published results.
-The [source and reproduction notes](survey/) include an independent check of the published `frb100-40` certificate.
-
-## AMC
-
-**AMC** implements a parallel Ant-based algorithm to find a maximum clique from a given graph. It can be used with a compiler (e.g. GCC) that supports OpenMP for parallelism.
-
-## [CliqueFox](rust/)
-
-CliqueFox searches an ASCII DIMACS graph for a maximum clique and returns a feasible clique in JSON.
+[CliqueFox](src/) searches an ASCII DIMACS graph for a maximum clique and returns a feasible clique in JSON.
 It reports a heuristic result even when it can establish optimality.
 The default solver uses Rust 2024 and the standard library.
 Build with Cargo and Make from the repository root.
 
 ```sh
 make
-cliquefox/cliquefox graph.dimacs --time 10 --seed 42 --threads 4
+target/release/cliquefox graph.dimacs --time 10 --seed 42 --threads 4
 ```
 
-The existing `make -C cliquefox` command builds the same Rust executable.
+You can also run `cargo build --release` from the repository root.
 By default the Makefile optimizes for the local CPU.
 Use `make RUSTFLAGS=` for a portable build or `make test` to run the Rust and Python tests.
-See the [matched comparison and stability tests](rust/bench/validation/) for the measurements behind the switch.
+See the [matched comparison and stability tests](bench/rust/validation/) for the measurements behind the switch.
 
-Use `cliquefox/cliquefox --help` for search options.
+Use `target/release/cliquefox --help` for search options.
 The time limit includes reading the input and is approximate.
 If a repair worker reaches its deadline before starting search and has no clique yet, it makes one greedy pass in descending degree order on graphs of at most 4,096 vertices.
 This fallback can finish after the deadline.
@@ -78,15 +56,33 @@ During `swap` the set is a clique.
 During `repair` it may contain conflicting vertices.
 Use the worker's `vertices` field for its final feasible solution.
 
-### Frozen C++ reference
+## Frozen C++ reference
 
-We keep the [C++ sources](cliquefox/) at `e233438` for regression tests and comparisons.
-Run `make reference` to build `cliquefox/cliquefox-cpp` and `make test-reference` to run its CLI tests.
+We keep the [C++ sources](legacy/cliquefox/) at `e233438` for regression tests and comparisons.
+Run `make reference` to build `legacy/cliquefox/cliquefox-cpp` and `make test-reference` to run its CLI tests.
 These commands use C++23 and leave the Rust executable in place.
 For a portable reference build, run `make -B reference CXXFLAGS="-O3 -std=c++23 -Wall -Wextra"`.
-The reference supports the C++17 fallback used by NPBench.
+NPBench builds the [Rust solver](src/) with Cargo.
 
-### Research archive
+## Benchmarks
+
+[Benchmark website](https://roars.dev/cliquefox/) · [Results](https://roars.dev/cliquefox/results.html) · [Median scores](docs/results.csv) · [Verified cliques](docs/trials.csv) · [Refresh the results](bench/README.md)
+
+Open `docs/index.html` directly or serve `docs/` as a static site.
+The results page compares CliqueFox, NuMVC, FastWClq, and AMC on NPBench graphs.
+Open a graph on the results page to inspect the five seeds, reference status, and original data source.
+
+## CliqueFox paper
+
+[Structure-Aware Local Search for Maximum Clique](paper/cliquefox.pdf) describes the search procedures and the paired audit of the two solver revisions.
+See the [Typst source](paper/) and [follow-up experiments](bench/FRONTIER.md).
+
+## Survey draft
+
+[The Maximum Clique Problem](survey/survey.pdf) reviews algorithms, benchmark collections, competitions, and the evidence behind published results.
+The [source and reproduction notes](survey/) include an independent check of the published `frb100-40` certificate.
+
+## Research archive
 
 The [dashboard](docs/index.html) reports results for CliqueFox at `2d28777`.
 The [paired audit](docs/audit.csv) compares that revision with `e311c42`.
@@ -95,17 +91,17 @@ The [multi-budget study](bench/STUDY.md) and [brock400 experiments](bench/MECHAN
 The [development log](bench/FOXLOG.md) describes intermediate builds, including the experiments on shuffled vertex labels.
 These historical results use different builds and budgets from the dashboard.
 
-## Compile and run AMC with a C++ compiler
-```
-$ cd src
-$ make
+## Legacy AMC solver
 
-# run the program ../examples/brock200_1.clq.b with seed 1
-$ ./amc  ../examples/brock200_1.clq.b 1
-nthreads: 1 cliq_siz: 19 vertices: 200 edges: 14834 clique: (58,7,102,57,31,143,121,61,126,103,187,21,56,37,45,9,124,106,42) seed: 1
+[AMC](legacy/amc/) uses an ant-based algorithm for maximum clique and reads binary DIMACS graphs.
+Run the included example from the repository root.
+
+```sh
+make -C legacy/amc
+legacy/amc/amc legacy/amc/examples/brock200_1.clq.b 1
 ```
 
-## Miscs
+## Related resources
 You might also be interested in
 
 * **Benchmark graphs**: [https://github.com/dynaroars/npbench/](https://github.com/dynaroars/npbench/)

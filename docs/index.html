@@ -26,11 +26,11 @@ Rust reached the target in 568 of 605 runs and C++ in 567.
 Rust was faster in 507 of the 565 pairs where both reached the target.</p>
 <h2>Run CliqueFox</h2>
 <p>The default build uses Rust and Cargo.
-See the <a href="https://github.com/dynaroars/cliquefox/tree/master/rust/bench/validation">comparison with the C++ reference</a> for results with 1, 4, 8 and 16 workers.</p>
+See the <a href="https://github.com/dynaroars/cliquefox/tree/master/bench/rust/validation">comparison with the C++ reference</a> for results with 1, 4, 8 and 16 workers.</p>
 <pre>git clone https://github.com/dynaroars/cliquefox
 cd cliquefox
 make test
-cliquefox/cliquefox graph.dimacs 10 42 --threads 4</pre>
+target/release/cliquefox graph.dimacs 10 42 --threads 4</pre>
 <p>The example uses ten seconds, seed 42 and four workers.
 Use <code>make test-reference</code> to build and test the frozen C++ version.</p>
 <h2>Experiments</h2>

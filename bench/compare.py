@@ -71,7 +71,7 @@ def binary_graph(path, edges):
 
 
 def fox_build():
-    binary = ROOT / 'cliquefox/cliquefox'
+    binary = ROOT / 'target/release/cliquefox'
     return OUT / 'cliquefox' / hashlib.sha256(binary.read_bytes()).hexdigest()
 
 
@@ -155,7 +155,7 @@ if __name__ == '__main__':
     build.mkdir(parents=True, exist_ok=True)
     if solver == 'cliquefox':
         binary = build / solver
-        data = (ROOT / 'cliquefox/cliquefox').read_bytes()
+        data = (ROOT / 'target/release/cliquefox').read_bytes()
         if hashlib.sha256(data).hexdigest() != build.name:
             raise RuntimeError('CliqueFox changed during setup')
         binary.write_bytes(data)

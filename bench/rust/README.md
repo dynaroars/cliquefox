@@ -1,17 +1,17 @@
 # CliqueFox in Rust
 
-This directory contains the default solver.
-The [C++ reference](../cliquefox) is frozen at `e233438`.
-The [validation report](bench/validation/) compares the two implementations at 1, 4, 8 and 16 workers.
+This directory contains benchmarks for the [Rust solver](../../src/).
+The [C++ reference](../../legacy/cliquefox/) is frozen at `e233438`.
+The [validation report](validation/) compares the two implementations at 1, 4, 8 and 16 workers.
 CliqueFox reads DIMACS graphs using only the Rust standard library.
 The solver prints a clique with one-based vertex numbers as JSON.
 A clique gives a lower bound on the maximum size.
 
-[One-second coverage on Taco](bench/coverage/) compares one worker with 16 workers and reports the effect of the grouped search optimization.
+[One-second coverage on Taco](coverage/) compares one worker with 16 workers and reports the effect of the grouped search optimization.
 
 ## Run it
 
-From this directory, build for the local CPU and run with a one-second budget, seed 42 and four workers.
+From the repository root, build for the local CPU and run with a one-second budget, seed 42 and four workers.
 
 ```sh
 export RUSTFLAGS="-C target-cpu=native"
@@ -34,22 +34,22 @@ The other modes are `independent`, `cooperative`, `adaptive` and `fresh`.
 ```sh
 make test
 RUSTFLAGS="" make test
-python3 bench/small.py
-python3 bench/replay.py
+python3 bench/rust/small.py
+python3 bench/rust/replay.py
 ```
 
-Each build runs eight Rust tests and the [19 CLI tests](../cliquefox/test_cliquefox.py) shared with C++.
-[Enumeration](bench/small.py) checks every labeled graph on five vertices and all 512 ways to remove edges between two disjoint triples in a complete graph on 12 vertices.
+Each build runs eight Rust tests and the [19 CLI tests](../../tests/test_cliquefox.py) shared with C++.
+[Enumeration](small.py) checks every labeled graph on five vertices and all 512 ways to remove edges between two disjoint triples in a complete graph on 12 vertices.
 The six remaining vertices are universal, so we can check the optimum by enumerating subsets of the first six vertices.
 This second family exercises matching on the complement.
 
 The replay and timing scripts expect the graphs in a sibling checkout of `npbench` under `build/graphs`.
 Set `GRAPHS` to use another directory.
 
-[Replay](bench/replay.py) instruments temporary copies of both solvers and runs one worker on all 121 graphs with seeds 720001 and 720002.
+[Replay](replay.py) instruments temporary copies of both solvers and runs one worker on all 121 graphs with seeds 720001 and 720002.
 It limits each search to 64 swap iterations, 4,096 repair steps, 8,192 grouped steps or 2,048 triple steps.
 Early exits and a 15-second time limit still apply.
-The [242 comparisons](bench/replay.csv) check the selected method, a 64-bit fingerprint of the ordered vertex changes, the final generator state, every improving clique and the final result.
+The [242 comparisons](replay.csv) check the selected method, a 64-bit fingerprint of the ordered vertex changes, the final generator state, every improving clique and the final result.
 The order of equal scores matters because it changes which vertex a random choice selects.
 The port follows the tie order observed with GCC on this suite.
 Parallel workers and time limits can change the search path.
@@ -58,7 +58,7 @@ Parallel workers and time limits can change the search path.
 
 These measurements cover the original port through `13021b5`.
 
-We count a hit when a trace first reaches the target in [results.csv](../docs/results.csv) within the time limit.
+We count a hit when a trace first reaches the target in [results.csv](../../docs/results.csv) within the time limit.
 The 121 targets include 73 proven optima, 40 author-reported optima and eight lower bounds.
 We report mean time to target, charging each miss the full budget.
 The median ratio uses only pairs in which both solvers reached the target and divides Rust time by C++ time for each pair.
@@ -68,8 +68,8 @@ For the other two settings, we used the same 16 graphs, with four seeds at one s
 All times include trace output up to the first hit.
 Each pair uses the same graph, seed, worker count and budget.
 
-We verified 29,045 improving cliques in the final [1,370 trials](bench/timed.jsonl.gz).
-The [summary](bench/summary.csv) gives the counts and times for each graph.
+We verified 29,045 improving cliques in the final [1,370 trials](timed.jsonl.gz).
+The [summary](summary.csv) gives the counts and times for each graph.
 
 | Workers | Seconds | Pairs | C++ hits | Rust hits | C++ mean (ms) | Rust mean (ms) | Median Rust/C++ |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -87,7 +87,7 @@ Grouped search accounts for most of the difference in mean time.
 Across the 210 pairs that used it, C++ averaged 426.8 ms and Rust averaged 436.5 ms.
 On the 195 pairs that used bitset local search, C++ averaged 26.7 ms and Rust averaged 25.3 ms.
 
-The one-second, single-worker median ratio went from 1.221 in the [initial port](bench/initial/summary.csv) to 1.094 with [buffered input and trace output](bench/buffered/summary.csv) and 0.856 after [faster edge parsing](bench/decimal/summary.csv).
+The one-second, single-worker median ratio went from 1.221 in the [initial port](initial/summary.csv) to 1.094 with [buffered input and trace output](buffered/summary.csv) and 0.856 after [faster edge parsing](decimal/summary.csv).
 The final build also vectorizes the minimum-cost scan in weighted repair.
 Each round used the same seeds and reran the C++ baseline, so these comparisons measure tuning on this suite.
 
@@ -95,25 +95,25 @@ Each round used the same seeds and reran the C++ baseline, so these comparisons 
 
 Taco has an Intel Core i9-12900KF with eight performance cores and eight efficiency cores.
 We used GCC 14.2.0 with `-O3 -march=native -std=c++23` and Rust 1.101.0 with the release profile and `-C target-cpu=native`.
-The [runner](bench/run.py) pins each pair to the same cores, varies the order of the two solvers and runs other pairs on disjoint cores.
+The [runner](run.py) pins each pair to the same cores, varies the order of the two solvers and runs other pairs on disjoint cores.
 The CPU numbers in the script are specific to Taco.
 
 To check archived results, run the following commands.
 The verifier checks the graph hashes, the trial schedule, every pair of vertices in every logged clique, the final answers and the summaries.
 
 ```sh
-python3 bench/report.py
+python3 bench/rust/report.py
 for run in initial buffered decimal; do
-    BENCH_DIR=bench/$run python3 bench/report.py
+    BENCH_DIR=bench/rust/$run python3 bench/rust/report.py
 done
 ```
 
 To repeat the measurements on Taco, choose an empty directory for the new results.
 
 ```sh
-make -C ../cliquefox reference
+make reference
 RUSTFLAGS="-C target-cpu=native" cargo build --release
 export BENCH_DIR="$(mktemp -d)"
-python3 bench/run.py
-python3 bench/report.py
+python3 bench/rust/run.py
+python3 bench/rust/report.py
 ```

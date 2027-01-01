@@ -40,7 +40,7 @@ We checked 103,634 improving cliques and all 4,840 final answers.
 
 ## What the measurements cover
 
-We compared the [C++ reference](../../../cliquefox/) at `e233438` with [Rust](../../) at `0d34968` on Taco, an Intel Core i9-12900KF with eight performance cores and eight efficiency cores.
+We compared the [C++ reference](../../../legacy/cliquefox/) at `e233438` with [Rust](../../../src/) at `0d34968` on Taco, an Intel Core i9-12900KF with eight performance cores and eight efficiency cores.
 We used GCC 14.2.0 with `-O3 -march=native -std=c++23 -pthread` and Rust 1.101.0 with the release profile and `-C target-cpu=native`.
 Both solvers used automatic mode and logged each improvement.
 
@@ -92,28 +92,26 @@ From the repository root, use the normalized DIMACS files in the sibling directo
 Run the following commands to verify the archived results.
 
 ```sh
-cd rust
 for w in 1 4 8 16; do
-    BENCH_DIR="bench/validation/w$w" python3 bench/match.py "$w"
+    BENCH_DIR="bench/rust/validation/w$w" python3 bench/rust/match.py "$w"
 done
-python3 bench/endurance.py bench/validation/endurance-rust.jsonl.gz
-python3 bench/endurance.py bench/validation/endurance-cpp.jsonl.gz
+python3 bench/rust/endurance.py bench/rust/validation/endurance-rust.jsonl.gz
+python3 bench/rust/endurance.py bench/rust/validation/endurance-cpp.jsonl.gz
 ```
 
 To repeat the tests on Linux, start at the repository root.
 
 ```sh
 make test-reference
-cd rust
-python3 bench/stress.py ../cliquefox/cliquefox-cpp
+python3 bench/rust/stress.py legacy/cliquefox/cliquefox-cpp
 for flags in "" "-C target-cpu=native -C debug-assertions=yes -C overflow-checks=yes" "-C target-cpu=native"; do
     RUSTFLAGS="$flags" make test
-    python3 bench/stress.py target/release/cliquefox
+    python3 bench/rust/stress.py target/release/cliquefox
 done
-python3 bench/small.py
+python3 bench/rust/small.py
 out=$(mktemp -d)
-python3 bench/endurance.py "$out/endurance-rust.jsonl.gz" target/release/cliquefox
-python3 bench/endurance.py "$out/endurance-cpp.jsonl.gz" ../cliquefox/cliquefox-cpp
+python3 bench/rust/endurance.py "$out/endurance-rust.jsonl.gz" target/release/cliquefox
+python3 bench/rust/endurance.py "$out/endurance-cpp.jsonl.gz" legacy/cliquefox/cliquefox-cpp
 ```
 
 The CPU assignments in [run.py](../run.py) assume Taco's topology.
@@ -121,6 +119,6 @@ On Taco, continue in the same shell to collect a new comparison in the temporary
 
 ```sh
 for w in 1 4 8 16; do
-    BENCH_DIR="$out/w$w" python3 bench/match.py "$w" --run
+    BENCH_DIR="$out/w$w" python3 bench/rust/match.py "$w" --run
 done
 ```
