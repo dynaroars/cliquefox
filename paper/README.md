@@ -1,6 +1,6 @@
 # CliqueFox Paper
 
-This directory holds the Typst source, bibliography, and compiled PDF for the anonymous research draft *CliqueFox: Structure-Aware Local Search for Maximum Clique*.
+This directory holds the Typst source, bibliography, archived comparison data, and compiled PDF for the anonymous research draft *CliqueFox: Structure-Aware Local Search for Maximum Clique* (January 2027).
 The project repository is hosted at https://github.com/dynaroars/cliquefox and the benchmark dashboard is published at https://roars.dev/cliquefox/.
 
 ## Requirements
@@ -17,5 +17,10 @@ Run the following command from the repository root to rebuild the PDF.
 typst compile paper/cliquefox.typ paper/cliquefox.pdf
 ```
 
-To verify that all numbers in the paper match the archived benchmark tables, inspect `docs/results.csv`, `docs/trials.csv`, and `docs/audit.csv` for commit `2d28777` against `e311c42` and the saved competitor trials.
-To run the solver regression suite, execute `make -C cliquefox test`.
+## Verification and Archived Data
+
+All benchmark tables evaluate frozen commit `2d28777` (distinct from follow-up commit `71308f6`, which adds a zero-budget greedy fallback and a 17th unit test).
+Inspect `docs/results.csv`, `docs/trials.csv`, `docs/audit.csv`, `docs/frontier.csv`, `bench/FRONTIER.md`, and `paper/data/compare.csv` (124 summary rows covering 1 s and 10 s 30-seed comparisons) to verify every reported figure.
+Raw trial records for the 1 s `compare` suite reside in `docs/frontier.jsonl`, raw trial records for the 10 s `compare` suite reside in `paper/data/compare-10s.jsonl`, and both summaries reside in `paper/data/compare.csv`.
+To run the current 17-test solver regression suite, execute `make -C cliquefox test`.
+To independently verify published witnesses in `docs/frontier.jsonl` once normalized graphs are installed, run `python3 bench/frontier_report.py verify --out docs`.
