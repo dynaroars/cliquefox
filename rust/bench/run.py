@@ -1,0 +1,65 @@
+"""Paired wall-clock benchmarks on disjoint physical CPU sets."""
+from concurrent.futures import ThreadPoolExecutor
+import json
+from hashlib import sha256
+import os
+import random
+import subprocess
+from time import monotonic
+from replay import GRAPHS,NAMES,ROOT
+
+BINS={"cpp":ROOT.parent/"cliquefox/cliquefox","rust":ROOT/"target/release/cliquefox"}
+RAW=ROOT/"bench/raw"
+CPUS=[*range(0,16,2),*range(16,24)]
+FOCUS=["C4000.5","C2000.9","MANN_a81","brock800_1","keller6","gen400_p0.9_55",
+       "frb50-23-2","frb53-24-2","frb56-25-4","frb59-26-4","frb100-40","p_hat1500-3",
+       "C1000.9","brock400_4","frb56-25-1","frb59-26-1"]
+SUITES=[(1,1,NAMES,range(731001,731006)),(4,1,FOCUS,range(732001,732017,4)),(1,10,FOCUS,[733001])]
+
+
+def schedule(threads,seconds,names,seeds):
+    lanes=[CPUS[i:i+threads] for i in range(0,len(CPUS),threads)]
+    jobs=[(g,s) for g in names for s in seeds]
+    random.Random(310955).shuffle(jobs)
+    return [[(g,s,seconds,cpus) for g,s in jobs[i::len(lanes)]] for i,cpus in enumerate(lanes)]
+
+
+def digest(path):
+    return sha256(path.read_bytes()).hexdigest()
+
+
+def lane(jobs):
+    binaries={k:digest(v) for k,v in BINS.items()}
+    for g,seed,seconds,cpus in jobs:
+        path=GRAPHS/(g+".dimacs")
+        graph_hash=digest(path)
+        order=list(BINS)
+        random.Random(f"{g}/{seed}").shuffle(order)
+        dst=RAW/f"{g}-{seed}.json"
+        if dst.exists():
+            continue
+        records=[]
+        for solver in order:
+            start=monotonic()
+            p=subprocess.run(["taskset","-c",",".join(map(str,cpus)),BINS[solver],path,str(seconds),str(seed),
+                              "--threads",str(len(cpus)),"--trace"],capture_output=True,text=True,
+                              timeout=seconds+10,check=True)
+            elapsed=monotonic()-start
+            trace=[json.loads(s) for s in p.stderr.splitlines() if s.startswith('{')]
+            plan=next(s.split()[0][5:] for s in p.stderr.splitlines() if s.startswith('plan='))
+            result=json.loads(p.stdout)
+            if not trace or sorted(trace[-1]['witness'])!=result['vertices']:
+                raise ValueError((solver,g,seed))
+            records.append(dict(graph=g,seed=seed,seconds=seconds,cpus=cpus,solver=solver,plan=plan,
+                                binary=binaries[solver],sha256=graph_hash,elapsed=round(elapsed,6),trace=trace,final=result))
+        tmp=dst.with_suffix('.tmp')
+        tmp.write_text(json.dumps(records,separators=(',',':')))
+        tmp.replace(dst)
+        print(g,seed,flush=True)
+
+
+if __name__=='__main__':
+    RAW.mkdir(exist_ok=True)
+    with ThreadPoolExecutor(len(CPUS)) as pool:
+        for suite in SUITES:
+            list(pool.map(lane,schedule(*suite)))

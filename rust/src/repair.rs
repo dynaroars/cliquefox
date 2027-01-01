@@ -391,7 +391,8 @@ pub fn search(w: &mut Worker, interval: usize) {
                 order.swap(i, w.rng.index(i + 1));
             }
         } else {
-            order.sort_unstable_by_key(|&v| (std::cmp::Reverse(w.graph.degree[v]), s.age[v]));
+            let key = |v: usize| (std::cmp::Reverse(w.graph.degree[v]), s.age[v]);
+            crate::graph::rank_ties(&mut order, |u, v| key(u) < key(v));
         }
         w.best.clear();
         for v in order {

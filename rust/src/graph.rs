@@ -153,7 +153,7 @@ impl Graph {
             return Vec::new();
         }
         let mut order: Vec<_> = (0..self.n).collect();
-        order.sort_unstable_by(|&u, &v| score[u].total_cmp(&score[v]));
+        rank_ties(&mut order, |u, v| score[u] < score[v]);
         let mut rank = vec![0; self.n];
         for (i, v) in order.into_iter().enumerate() {
             rank[v] = i;
@@ -187,4 +187,53 @@ fn number(data: &mut &[u8]) -> Result<usize, &'static str> {
         return Err("invalid DIMACS integer");
     }
     Ok(x)
+}
+
+// The order of equal scores changes the subsequent seeded walk. Match the
+// GCC reference's median-of-three partition order for these two rankings.
+// Small partitions retain their tie order under Rust's stable sort.
+pub fn rank_ties(order: &mut [usize], less: impl Fn(usize, usize) -> bool + Copy) {
+    fn partition(a: &mut [usize], depth: u32, lt: impl Fn(usize, usize) -> bool + Copy) {
+        if a.len() <= 16 || depth == 0 {
+            return;
+        }
+        let (x, y, z) = (1, a.len() / 2, a.len() - 1);
+        let before = |i: usize, j: usize| lt(a[i], a[j]);
+        let pivot = if before(x, y) {
+            if before(y, z) {
+                y
+            } else if before(x, z) {
+                z
+            } else {
+                x
+            }
+        } else if before(x, z) {
+            x
+        } else if before(y, z) {
+            z
+        } else {
+            y
+        };
+        a.swap(0, pivot);
+        let (mut l, mut r) = (1, z);
+        loop {
+            while lt(a[l], a[0]) {
+                l += 1
+            }
+            while lt(a[0], a[r]) {
+                r -= 1
+            }
+            if l >= r {
+                break;
+            }
+            a.swap(l, r);
+            l += 1;
+            r -= 1;
+        }
+        let (left, right) = a.split_at_mut(l);
+        partition(left, depth - 1, lt);
+        partition(right, depth - 1, lt);
+    }
+    partition(order, 2 * order.len().max(1).ilog2(), less);
+    order.sort_by(|&a, &b| less(b, a).cmp(&less(a, b)));
 }
