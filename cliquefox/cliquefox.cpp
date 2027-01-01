@@ -486,6 +486,10 @@ static std::vector<int> overlap_rank(const Graph& graph, Clock::time_point cutof
     return rank;
 }
 
+#ifdef POLICY
+#include "../bench/perturb/policy.hpp"
+#endif
+
 class CliqueSearch {
 public:
     CliqueSearch(const Graph& graph, Clock::time_point deadline, std::uint64_t seed, Exchange* shared)
@@ -1036,8 +1040,14 @@ public:
         };
 
         int last = -1;
+#ifdef POLICY
+        Perturb perturb(rng_);
+#endif
         std::size_t low = conflicts.size() + 1;
         for (std::uint64_t step = 1; ; ++step) {
+#ifdef POLICY
+            perturb.observe(step, conflicts.size(), best_.size());
+#endif
             if (conflicts.size() < low ||
                 (conflicts.size() <= 2 && best_.size() < static_cast<std::size_t>(count - 1)) ||
                 ((step & 4095u) == 0 && conflicts.size() <= low + 4)) {
@@ -1120,6 +1130,9 @@ public:
             const auto ce = conflicts[rng_.index(static_cast<int>(conflicts.size()))];
             int a = ce.a, b = ce.b;
             if (a == last || (b != last && age[b] < age[a])) std::swap(a, b);
+#ifdef POLICY
+            if (b != last && perturb.reverse(step, conflicts.size())) std::swap(a, b);
+#endif
             Move mv = evaluate(a);
             if (mv.delta > 0 && b != last) {
                 Move other = evaluate(b);
