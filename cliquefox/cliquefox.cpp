@@ -212,6 +212,8 @@ static Graph read_graph(const std::string& path) {
     return parse_dimacs_buffer(data.data(), data.size());
 }
 
+enum class CostLayout { Bytes32, Packed6, Bytes64 };
+
 // A clique can contain at most one vertex per independent set. Group search
 // uses dense local IDs translated back to graph IDs by vertex[], with
 // cache-aligned AVX2+BMI2 tables for fast min-conflicts search.
@@ -219,8 +221,9 @@ struct Groups {
     int width = 0;
     int count = 0;
     int max_deg = 0;
-    int vec_mode = 0; // 0: 8-bit 32B (d<=32), 1: 6-bit packed 32B (32<d<=40), 2: 8-bit 64B (40<d<=64)
-    int stride = 32;
+    CostLayout layout = CostLayout::Bytes32;
+    int row_bytes() const { return layout == CostLayout::Bytes64 ? 64 : 32; }
+
     std::vector<int> vertex;
     std::vector<std::vector<int>> neighbors;
     std::vector<std::vector<int>> rev_index;
@@ -355,16 +358,13 @@ struct Groups {
                 rev_index[g][j] = static_cast<int>(it - neighbors[h].begin());
             }
         }
-#if defined(__AVX2__) && defined(__BMI2__)
-        if (d <= 32) { vec_mode = 0; stride = 32; }
-        else if (d <= 40 && max_deg <= 62) { vec_mode = 1; stride = 32; }
-        else { vec_mode = 2; stride = 64; }
-#else
-        vec_mode = (d <= 32) ? 0 : 2;
-        stride = (d <= 32) ? 32 : 64;
-#endif
         forb_bits.resize(cnt);
 #if defined(__AVX2__)
+        layout = d <= 32 ? CostLayout::Bytes32 : CostLayout::Bytes64;
+#if defined(__BMI2__)
+        if (d > 32 && d <= 40 && max_deg <= 62) layout = CostLayout::Packed6;
+#endif
+        const int stride = row_bytes();
         vec_offset.resize(cnt);
         std::size_t total_bytes = 0;
         for (int g = 0; g < cnt; ++g) {
@@ -392,7 +392,7 @@ struct Groups {
 #if defined(__AVX2__)
                     auto* vec = vec_storage.data() + vec_align_base + vec_offset[g]
                                 + (vg * dg + j) * stride;
-                    if (vec_mode == 1) {
+                    if (layout == CostLayout::Packed6) {
                         std::uint64_t lanes[4] = {0, 0, 0, 0};
                         for (std::uint64_t bits = forb_in_h; bits; bits &= bits - 1) {
                             const int vh = countr_zero(bits);
@@ -604,9 +604,7 @@ public:
         }
     }
 
-    // Incremental L1-resident pre-packed SIMD grouped min-conflicts search with exact-MVC extraction.
-    // Maintains cost32[count][32] (<= 4KB in L1) incrementally via 2x-unrolled sequential vector streams,
-    // making evaluate(g) O(1) and avoiding random cache misses.
+    // Maintain conflict costs incrementally and extract a clique via vertex cover.
     bool grouped(const Groups& groups) {
         const int d = groups.width;
         const int count = groups.count;
@@ -623,12 +621,12 @@ public:
         }
 
 #if defined(__AVX2__)
-        const int vec_mode = groups.vec_mode;
-        const int stride = groups.stride;
+        const auto layout = groups.layout;
+        const int stride = groups.row_bytes();
         std::vector<const std::uint8_t*> ov_ptr(count);
         for (int g = 0; g < count; ++g) ov_ptr[g] = groups.vec_ptr(g);
 
-        // Compact 32B-strided table (4 KB for count<=128) for vec_mode<=1, 64B-strided for vec_mode==2.
+        // Packed and short byte rows share the 4 KiB table.
         alignas(64) std::uint8_t cost32[128][32]{};
         alignas(64) std::uint8_t cost64[128][64]{};
 
@@ -696,7 +694,7 @@ public:
             const int cur = choice[g];
 #if defined(__AVX2__)
             const int ex_idx = (cur < 0) ? d : cur;
-            if (vec_mode == 0) {
+            if (layout == CostLayout::Bytes32) {
                 const __m256i masked = _mm256_or_si256(
                     _mm256_load_si256(reinterpret_cast<const __m256i*>(cost32[g])),
                     _mm256_load_si256(reinterpret_cast<const __m256i*>(excl_masks[ex_idx])));
@@ -707,7 +705,7 @@ public:
                 return {g, min_v, min_v - cdeg[g], ties};
             }
 #if defined(__BMI2__)
-            if (vec_mode == 1) {
+            if (layout == CostLayout::Packed6) {
                 __m256i sum = _mm256_load_si256(reinterpret_cast<const __m256i*>(cost32[g]));
                 if (__builtin_expect(!_mm256_testz_si256(sum, v_hb6), 0))
                     return evaluate_scalar(g, cur);
@@ -795,8 +793,8 @@ public:
 #if defined(__AVX2__)
             const std::uint8_t* new_v = ov_ptr[g] + static_cast<std::size_t>(new_val) * dg * stride;
             const std::uint8_t* old_v = (old_val >= 0) ? (ov_ptr[g] + static_cast<std::size_t>(old_val) * dg * stride) : nullptr;
-            if (vec_mode == 0) update_costs<false>(cost32, ng, dg, new_v, old_v);
-            else if (vec_mode == 1) update_costs<true>(cost32, ng, dg, new_v, old_v);
+            if (layout == CostLayout::Bytes32) update_costs<false>(cost32, ng, dg, new_v, old_v);
+            else if (layout == CostLayout::Packed6) update_costs<true>(cost32, ng, dg, new_v, old_v);
             else update_costs<false>(cost64, ng, dg, new_v, old_v);
 #endif
             if (new_cost == 0) return;
@@ -821,12 +819,12 @@ public:
                 }
             };
 #if defined(__AVX2__)
-            if (vec_mode == 0) {
+            if (layout == CostLayout::Bytes32) {
                 add_conflicts([&](int j, int ch) { return new_v[j * 32 + ch]; });
                 return;
             }
 #if defined(__BMI2__)
-            if (vec_mode == 1) {
+            if (layout == CostLayout::Packed6) {
                 add_conflicts([&](int j, int ch) {
                     std::uint64_t lane;
                     std::memcpy(&lane, new_v + j * 32 + lane_idx[ch] * sizeof(lane), sizeof(lane));
