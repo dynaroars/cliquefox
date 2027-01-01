@@ -12,6 +12,7 @@
 #include <string>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <type_traits>
 #include <unistd.h>
 #include <vector>
 
@@ -499,6 +500,53 @@ static std::vector<int> overlap_rank(const Graph& graph, Clock::time_point cutof
     return rank;
 }
 
+#if defined(__AVX2__)
+static inline int minimum_byte(__m256i bytes) {
+    __m128i m = _mm_min_epu8(_mm256_castsi256_si128(bytes), _mm256_extracti128_si256(bytes, 1));
+    m = _mm_min_epu8(m, _mm_srli_si128(m, 8));
+    m = _mm_min_epu8(m, _mm_srli_si128(m, 4));
+    m = _mm_min_epu8(m, _mm_srli_si128(m, 2));
+    m = _mm_min_epu8(m, _mm_srli_si128(m, 1));
+    return _mm_cvtsi128_si32(m) & 0xFF;
+}
+
+// Each neighbor has one or two aligned vectors. Packed six-bit counters
+// share 64-bit lanes. Their maximum degree leaves room to add before subtracting.
+template<bool Packed, int Stride>
+static inline void update_costs(std::uint8_t (*cost)[Stride], const int* neighbors, int degree,
+                                const std::uint8_t* added, const std::uint8_t* removed) {
+    auto load = [](const std::uint8_t* p) {
+        return _mm256_load_si256(reinterpret_cast<const __m256i*>(p));
+    };
+    auto update = [&](int j, auto replace) {
+        auto* row = cost[neighbors[j]];
+        for (int k = 0; k < Stride; k += 32) {
+            const int offset = j * Stride + k;
+            const auto current = load(row + k);
+            const auto inc = load(added + offset);
+            auto value = Packed ? _mm256_add_epi64(current, inc) : _mm256_add_epi8(current, inc);
+            if constexpr (decltype(replace)::value) {
+                const auto dec = load(removed + offset);
+                value = Packed ? _mm256_sub_epi64(value, dec) : _mm256_sub_epi8(value, dec);
+            }
+            _mm256_store_si256(reinterpret_cast<__m256i*>(row + k), value);
+        }
+    };
+    if (!removed) {
+        for (int j = 0; j < degree; ++j) update(j, std::false_type{});
+        return;
+    }
+    int j = 0;
+    if constexpr (Stride == 32) {
+        for (; j + 1 < degree; j += 2) {
+            update(j, std::true_type{});
+            update(j + 1, std::true_type{});
+        }
+    }
+    for (; j < degree; ++j) update(j, std::true_type{});
+}
+#endif
+
 class CliqueSearch {
 public:
     CliqueSearch(const Graph& graph, Clock::time_point deadline, std::uint64_t seed, Exchange* shared)
@@ -625,7 +673,7 @@ public:
 
         struct Move { int group, min_cost, delta; std::uint64_t ties; };
 
-        auto evaluate_scalar = [&](int g, int excl) -> Move {
+        [[maybe_unused]] auto evaluate_scalar = [&](int g, int excl) -> Move {
             const int dg = deg[g];
             const int* ng = nbr_ptr[g];
             const std::uint64_t* fb = fb_ptr[g];
@@ -644,21 +692,15 @@ public:
             return {g, min_v, min_v - cdeg[g], ties};
         };
 
-        (void)evaluate_scalar;
         auto evaluate = [&](int g) -> Move {
             const int cur = choice[g];
-            const int ex_idx = (cur < 0) ? d : cur;
 #if defined(__AVX2__)
+            const int ex_idx = (cur < 0) ? d : cur;
             if (vec_mode == 0) {
                 const __m256i masked = _mm256_or_si256(
                     _mm256_load_si256(reinterpret_cast<const __m256i*>(cost32[g])),
                     _mm256_load_si256(reinterpret_cast<const __m256i*>(excl_masks[ex_idx])));
-                __m128i m = _mm_min_epu8(_mm256_castsi256_si128(masked), _mm256_extracti128_si256(masked, 1));
-                m = _mm_min_epu8(m, _mm_srli_si128(m, 8));
-                m = _mm_min_epu8(m, _mm_srli_si128(m, 4));
-                m = _mm_min_epu8(m, _mm_srli_si128(m, 2));
-                m = _mm_min_epu8(m, _mm_srli_si128(m, 1));
-                const int min_v = _mm_cvtsi128_si32(m) & 0xFF;
+                const int min_v = minimum_byte(masked);
                 const __m256i vmin = _mm256_set1_epi8(static_cast<char>(min_v));
                 const std::uint64_t ties = static_cast<std::uint32_t>(
                     _mm256_movemask_epi8(_mm256_cmpeq_epi8(masked, vmin)));
@@ -695,12 +737,7 @@ public:
                     _mm256_load_si256(reinterpret_cast<const __m256i*>(cost64[g] + 32)),
                     _mm256_load_si256(reinterpret_cast<const __m256i*>(excl_masks[ex_idx] + 32)));
                 const __m256i m01 = _mm256_min_epu8(m0, m1);
-                __m128i m = _mm_min_epu8(_mm256_castsi256_si128(m01), _mm256_extracti128_si256(m01, 1));
-                m = _mm_min_epu8(m, _mm_srli_si128(m, 8));
-                m = _mm_min_epu8(m, _mm_srli_si128(m, 4));
-                m = _mm_min_epu8(m, _mm_srli_si128(m, 2));
-                m = _mm_min_epu8(m, _mm_srli_si128(m, 1));
-                const int min_v = _mm_cvtsi128_si32(m) & 0xFF;
+                const int min_v = minimum_byte(m01);
                 const __m256i vmin = _mm256_set1_epi8(static_cast<char>(min_v));
                 const std::uint32_t t0 = static_cast<std::uint32_t>(_mm256_movemask_epi8(_mm256_cmpeq_epi8(m0, vmin)));
                 const std::uint32_t t1 = static_cast<std::uint32_t>(_mm256_movemask_epi8(_mm256_cmpeq_epi8(m1, vmin)));
@@ -708,7 +745,6 @@ public:
                 return {g, min_v, min_v - cdeg[g], ties};
             }
 #else
-            (void)ex_idx;
             return evaluate_scalar(g, cur);
 #endif
         };
@@ -759,97 +795,9 @@ public:
 #if defined(__AVX2__)
             const std::uint8_t* new_v = ov_ptr[g] + static_cast<std::size_t>(new_val) * dg * stride;
             const std::uint8_t* old_v = (old_val >= 0) ? (ov_ptr[g] + static_cast<std::size_t>(old_val) * dg * stride) : nullptr;
-            if (vec_mode == 0) {
-                if (old_v) {
-                    int j = 0;
-                    for (; j + 1 < dg; j += 2) {
-                        const int h0 = ng[j], h1 = ng[j + 1];
-                        const std::size_t o0 = static_cast<std::size_t>(j) * 32;
-                        const std::size_t o1 = o0 + 32;
-                        __m256i c0 = _mm256_load_si256(reinterpret_cast<const __m256i*>(cost32[h0]));
-                        __m256i c1 = _mm256_load_si256(reinterpret_cast<const __m256i*>(cost32[h1]));
-                        c0 = _mm256_add_epi8(c0, _mm256_load_si256(reinterpret_cast<const __m256i*>(new_v + o0)));
-                        c1 = _mm256_add_epi8(c1, _mm256_load_si256(reinterpret_cast<const __m256i*>(new_v + o1)));
-                        c0 = _mm256_sub_epi8(c0, _mm256_load_si256(reinterpret_cast<const __m256i*>(old_v + o0)));
-                        c1 = _mm256_sub_epi8(c1, _mm256_load_si256(reinterpret_cast<const __m256i*>(old_v + o1)));
-                        _mm256_store_si256(reinterpret_cast<__m256i*>(cost32[h0]), c0);
-                        _mm256_store_si256(reinterpret_cast<__m256i*>(cost32[h1]), c1);
-                    }
-                    if (j < dg) {
-                        const int h = ng[j];
-                        const std::size_t off = static_cast<std::size_t>(j) * 32;
-                        __m256i c = _mm256_load_si256(reinterpret_cast<const __m256i*>(cost32[h]));
-                        c = _mm256_add_epi8(c, _mm256_load_si256(reinterpret_cast<const __m256i*>(new_v + off)));
-                        c = _mm256_sub_epi8(c, _mm256_load_si256(reinterpret_cast<const __m256i*>(old_v + off)));
-                        _mm256_store_si256(reinterpret_cast<__m256i*>(cost32[h]), c);
-                    }
-                } else {
-                    for (int j = 0; j < dg; ++j) {
-                        const int h = ng[j];
-                        __m256i c = _mm256_load_si256(reinterpret_cast<const __m256i*>(cost32[h]));
-                        c = _mm256_add_epi8(c, _mm256_load_si256(reinterpret_cast<const __m256i*>(new_v + static_cast<std::size_t>(j) * 32)));
-                        _mm256_store_si256(reinterpret_cast<__m256i*>(cost32[h]), c);
-                    }
-                }
-                } else if (vec_mode == 1) {
-                if (old_v) {
-                    int j = 0;
-                    for (; j + 1 < dg; j += 2) {
-                        const int h0 = ng[j], h1 = ng[j + 1];
-                        const std::size_t o0 = static_cast<std::size_t>(j) * 32;
-                        const std::size_t o1 = o0 + 32;
-                        __m256i c0 = _mm256_load_si256(reinterpret_cast<const __m256i*>(cost32[h0]));
-                        __m256i c1 = _mm256_load_si256(reinterpret_cast<const __m256i*>(cost32[h1]));
-                        c0 = _mm256_add_epi64(c0, _mm256_load_si256(reinterpret_cast<const __m256i*>(new_v + o0)));
-                        c1 = _mm256_add_epi64(c1, _mm256_load_si256(reinterpret_cast<const __m256i*>(new_v + o1)));
-                        c0 = _mm256_sub_epi64(c0, _mm256_load_si256(reinterpret_cast<const __m256i*>(old_v + o0)));
-                        c1 = _mm256_sub_epi64(c1, _mm256_load_si256(reinterpret_cast<const __m256i*>(old_v + o1)));
-                        _mm256_store_si256(reinterpret_cast<__m256i*>(cost32[h0]), c0);
-                        _mm256_store_si256(reinterpret_cast<__m256i*>(cost32[h1]), c1);
-                    }
-                    if (j < dg) {
-                        const int h = ng[j];
-                        const std::size_t off = static_cast<std::size_t>(j) * 32;
-                        __m256i c = _mm256_load_si256(reinterpret_cast<const __m256i*>(cost32[h]));
-                        c = _mm256_add_epi64(c, _mm256_load_si256(reinterpret_cast<const __m256i*>(new_v + off)));
-                        c = _mm256_sub_epi64(c, _mm256_load_si256(reinterpret_cast<const __m256i*>(old_v + off)));
-                        _mm256_store_si256(reinterpret_cast<__m256i*>(cost32[h]), c);
-                    }
-                } else {
-                    for (int j = 0; j < dg; ++j) {
-                        const int h = ng[j];
-                        __m256i c = _mm256_load_si256(reinterpret_cast<const __m256i*>(cost32[h]));
-                        c = _mm256_add_epi64(c, _mm256_load_si256(reinterpret_cast<const __m256i*>(new_v + static_cast<std::size_t>(j) * 32)));
-                        _mm256_store_si256(reinterpret_cast<__m256i*>(cost32[h]), c);
-                    }
-                }
-            } else {
-                if (old_v) {
-                    for (int j = 0; j < dg; ++j) {
-                        const int h = ng[j];
-                        const std::size_t off = static_cast<std::size_t>(j) * 64;
-                        __m256i c0 = _mm256_load_si256(reinterpret_cast<const __m256i*>(cost64[h]));
-                        c0 = _mm256_add_epi8(c0, _mm256_load_si256(reinterpret_cast<const __m256i*>(new_v + off)));
-                        c0 = _mm256_sub_epi8(c0, _mm256_load_si256(reinterpret_cast<const __m256i*>(old_v + off)));
-                        _mm256_store_si256(reinterpret_cast<__m256i*>(cost64[h]), c0);
-                        __m256i c1 = _mm256_load_si256(reinterpret_cast<const __m256i*>(cost64[h] + 32));
-                        c1 = _mm256_add_epi8(c1, _mm256_load_si256(reinterpret_cast<const __m256i*>(new_v + off + 32)));
-                        c1 = _mm256_sub_epi8(c1, _mm256_load_si256(reinterpret_cast<const __m256i*>(old_v + off + 32)));
-                        _mm256_store_si256(reinterpret_cast<__m256i*>(cost64[h] + 32), c1);
-                    }
-                } else {
-                    for (int j = 0; j < dg; ++j) {
-                        const int h = ng[j];
-                        const std::size_t off = static_cast<std::size_t>(j) * 64;
-                        __m256i c0 = _mm256_load_si256(reinterpret_cast<const __m256i*>(cost64[h]));
-                        c0 = _mm256_add_epi8(c0, _mm256_load_si256(reinterpret_cast<const __m256i*>(new_v + off)));
-                        _mm256_store_si256(reinterpret_cast<__m256i*>(cost64[h]), c0);
-                        __m256i c1 = _mm256_load_si256(reinterpret_cast<const __m256i*>(cost64[h] + 32));
-                        c1 = _mm256_add_epi8(c1, _mm256_load_si256(reinterpret_cast<const __m256i*>(new_v + off + 32)));
-                        _mm256_store_si256(reinterpret_cast<__m256i*>(cost64[h] + 32), c1);
-                    }
-                }
-            }
+            if (vec_mode == 0) update_costs<false>(cost32, ng, dg, new_v, old_v);
+            else if (vec_mode == 1) update_costs<true>(cost32, ng, dg, new_v, old_v);
+            else update_costs<false>(cost64, ng, dg, new_v, old_v);
 #endif
             if (new_cost == 0) return;
             // Specialize the membership test while keeping one copy of the
