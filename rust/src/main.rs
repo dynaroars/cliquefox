@@ -1,7 +1,9 @@
 mod graph;
 mod parallel;
+mod repair;
 mod rng;
 mod swap;
+mod triples;
 use graph::Graph;
 use parallel::{Mode, Options, Worker};
 use rng::Rng;
@@ -31,6 +33,15 @@ fn solve(mut opts: Options) -> Result<(), &'static str> {
             Mode::Cooperative
         };
     }
+    let primary = n <= 4096
+        && (density >= 0.85
+            || (density >= 0.70 && cv >= 0.15)
+            || (density >= 0.80 && (n - 1) as f64 * (1. - density) <= 400.));
+    let triples = if auto && n <= 4096 && density > 0.9 {
+        triples::Triples::detect(&g)
+    } else {
+        None
+    };
     let now = Instant::now();
     let overlap = if auto && (128..=2048).contains(&n) && (0.4..=0.8).contains(&density) && cv < 0.2
     {
@@ -38,21 +49,82 @@ fn solve(mut opts: Options) -> Result<(), &'static str> {
     } else {
         vec![]
     };
+    let hybrid = !primary
+        && n <= 4096
+        && (density >= 0.8
+            || (auto
+                && overlap.is_empty()
+                && density >= 0.4
+                && cv < 0.2
+                && n * n.saturating_sub(1) / 2 - edges <= 300000));
+    let plan = if triples.is_some() {
+        "triples"
+    } else if primary {
+        "dense-repair"
+    } else if hybrid {
+        "hybrid-repair"
+    } else {
+        "bit-pls"
+    };
     if auto {
         eprintln!(
-            "plan=bit-pls edges={edges} density={density} degree_cv={cv} profile_us={}",
+            "plan={plan} edges={edges} density={density} degree_cv={cv} profile_us={}",
             profile.elapsed().as_secs_f64() * 1e6
         )
     }
     let mut result = parallel::portfolio(&g, &opts, start, end, |w| {
+        if let Some(t) = &triples {
+            return t.search(w);
+        }
+        w.fresh = opts.mode == Mode::Fresh || (auto && w.index > 0 && w.index + 1 == opts.threads);
         if n == 0 {
             return;
         }
-        w.fresh = opts.mode == Mode::Fresh || (auto && w.index > 0 && w.index + 1 == opts.threads);
         let mut rank: Vec<_> = (0..n).collect();
         rank.sort_unstable_by_key(|&v| (std::cmp::Reverse(g.degree[v]), v));
-        w.consider(&rank[..1]);
-        swap::search(w, &rank, &overlap, end);
+        let profile = w.index % 4;
+        let repair_worker =
+            opts.threads == 1 || (auto && opts.threads == 2) || w.index == 1 || profile == 2;
+        let dense = !w.fresh && (primary || (hybrid && repair_worker));
+        if w.best.is_empty() {
+            if dense && Instant::now() >= end {
+                let mut allowed = g.full();
+                for &v in &rank {
+                    if allowed[v / 64] >> (v % 64) & 1 != 0 {
+                        w.best.push(v);
+                        for (a, b) in allowed.iter_mut().zip(g.row(v)) {
+                            *a &= b
+                        }
+                    }
+                }
+                w.publish();
+                return;
+            }
+            w.consider(&rank[..1]);
+        }
+        if !dense {
+            swap::search(w, &rank, &overlap, end);
+            return;
+        }
+        if density < 0.85 && g.degree[rank[n - 1]] as f64 <= 0.98 * n as f64 {
+            let now = Instant::now();
+            let cutoff = now
+                + (end.saturating_duration_since(now) / 5)
+                    .min(std::time::Duration::from_millis(200));
+            if Instant::now() < cutoff && swap::search(w, &rank, &overlap, cutoff) {
+                return;
+            }
+        }
+        if !w.stopped() {
+            w.adopt();
+            let interval = match (long, profile) {
+                (true, 1) => 65536,
+                (true, 2 | 3) => 262144,
+                (_, 2) => 131072,
+                _ => 0,
+            };
+            repair::search(w, interval);
+        }
     });
     result.sort_unstable();
     println!(

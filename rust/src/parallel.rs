@@ -106,6 +106,7 @@ struct Log {
     events: Vec<String>,
     samples: Vec<String>,
     last: usize,
+    high: usize,
 }
 pub struct Worker<'a> {
     pub graph: &'a Graph,
@@ -137,6 +138,10 @@ impl Worker<'_> {
     }
     fn event(&mut self, kind: &str) {
         if let Some(l) = &mut self.log {
+            if self.best.len() <= l.high {
+                return;
+            }
+            l.high = self.best.len();
             let elapsed = self.shared.start.elapsed().as_secs_f64();
             l.events.push(format!(
                 r#"{{"elapsed_s":{elapsed},"kind":"{kind}","value":{}}}"#,
