@@ -17,7 +17,7 @@
 
 using Clock = std::chrono::steady_clock;
 
-enum class Mode { Independent, Cooperative, Adaptive, Auto };
+enum class Mode { Independent, Cooperative, Adaptive, Fresh, Auto };
 
 // Both readers already have the distinct degree of every vertex.
 // A single pass gives a scale-free measure of how uneven the degrees are.
@@ -35,7 +35,7 @@ struct GraphProfile {
             squares += static_cast<double>(d) * d;
         }
         edges /= 2;
-        if (edges) {
+        if (edges && n > 1) {
             const double mean = 2.0 * edges / n;
             density = mean / (n - 1);
             degree_cv = std::sqrt(std::max(0.0, squares / n - mean * mean)) / mean;
@@ -107,6 +107,7 @@ inline Options parse_options(int argc, char** argv, Mode default_mode) {
             if (value == "independent") opts.mode = Mode::Independent;
             else if (value == "cooperative") opts.mode = Mode::Cooperative;
             else if (value == "adaptive") opts.mode = Mode::Adaptive;
+            else if (value == "fresh") opts.mode = Mode::Fresh;
             else if (value == "auto") opts.mode = Mode::Auto;
             else throw std::invalid_argument("invalid mode: " + value);
             mode_set = true;
@@ -130,6 +131,7 @@ class Incumbent {
     const Options& options_;
     std::mutex mutex_;
     std::atomic<int> value_;
+    std::atomic<bool> solved_{false};
     std::vector<int> witness_;
 
 public:
@@ -139,6 +141,10 @@ public:
         : minimize_(minimize), options_(options), value_(minimize ? INT_MAX : -1) {}
 
     bool better(int a, int b) const { return minimize_ ? a < b : a > b; }
+
+    void mark_solved() { solved_.store(true, std::memory_order_release); }
+    bool is_solved() const { return solved_.load(std::memory_order_acquire); }
+    bool reached(int bound) const { return value_.load(std::memory_order_relaxed) == bound; }
 
     void publish(int value, const std::vector<int>& witness) {
         if (!better(value, value_.load(std::memory_order_relaxed))) return;
@@ -184,6 +190,7 @@ struct WorkerLog {
         std::vector<int> current;
     };
     Clock::time_point start, next;
+    bool fresh = false;
     std::vector<Sample> samples;
     std::vector<Event> events;
     std::vector<int> final;
@@ -207,7 +214,8 @@ struct WorkerLog {
     }
 
     void report(unsigned worker) const {
-        std::cerr << "{\"worker\":" << worker << ",\"events\":[";
+        std::cerr << "{\"worker\":" << worker << ",\"fresh\":" << (fresh ? "true" : "false")
+                  << ",\"events\":[";
         bool first = true;
         for (const auto& e : events) {
             if (!first) std::cerr << ',';
@@ -247,6 +255,10 @@ public:
 
     WorkerLog* diagnostics() const { return log_; }
 
+    void mark_solved() { best_.mark_solved(); }
+    bool is_solved() const { return best_.is_solved(); }
+    bool reached(int bound) const { return best_.reached(bound); }
+
     void publish(int value, const std::vector<int>& witness) {
         if (log_) log_->record("local", value);
         best_.publish(value, witness);
@@ -277,8 +289,8 @@ Solution portfolio(const Options& opts, bool minimize, Search search) {
         const bool share = opts.threads > 1 && (adaptive || opts.mode == Mode::Cooperative);
         const bool publish_only = !share || (adaptive && index == 0);
         Exchange exchange(best, publish_only ? UINT_MAX : adaptive ? 2 * index : 0, log);
-        auto local = search(opts.seed + index, share || opts.trace || log ? &exchange : nullptr,
-                            adaptive || opts.long_search() ? index : 0);
+        auto local = search(index, share || opts.trace || log || opts.threads > 1 ? &exchange : nullptr,
+                            adaptive ? index : index);
         best.publish(local.value, local.witness);
         if (log) log->final = std::move(local.witness);
     };
@@ -309,8 +321,8 @@ int solver_main(int argc, char** argv, const char* name, const char* command, Mo
     }
     (help ? std::cout : std::cerr) << name << "\nusage: " << command
         << " GRAPH.dimacs [--time] SECONDS [[--seed] SEED] [--threads N]"
-           " [--mode independent|cooperative|adaptive|auto] [--trace] [--diagnostics]\n"
+           " [--mode independent|cooperative|adaptive|fresh|auto] [--trace] [--diagnostics]\n"
         << "defaults: --threads 1 --mode "
-        << (default_mode == Mode::Cooperative ? "cooperative" : "independent") << '\n';
+        << (default_mode == Mode::Auto ? "auto" : default_mode == Mode::Cooperative ? "cooperative" : "independent") << '\n';
     return help ? 0 : 2;
 }
