@@ -1,0 +1,6 @@
+candidate,control,candidate_only,control_only,graphs_won,graphs_tied,graphs_lost,p
+repair16,baseline,40,28,7,9,5,0.17578
+degree,baseline,37,34,6,9,6,0.7583
+plateau,baseline,40,26,8,9,4,0.17773
+plateau,degree,34,23,8,8,5,0.1958
+plateau,repair16,38,36,8,7,6,0.9375
