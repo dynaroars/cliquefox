@@ -55,3 +55,29 @@ The report checks the archived cliques, input hashes, pairings and summary.
 To collect a new sample, use a fresh worktree and move the archived `trials.csv`, `initial.csv` and `summary.csv` out of the working directory first.
 Run `python3 trials.py`, `python3 report.py`, then `python3 initial.py`.
 Set `CPUS` to a comma-separated list of available logical CPU numbers if needed.
+
+## Cached scores during repair
+
+We kept the standard random greedy initialization and used the same frozen scores to break ties among minimum-cost replacement vertices in the selected group.
+The model runs once per graph within the one-second limit.
+The first variant uses scores on every tied repair move.
+The second uses them only when the search step is divisible by 16 and the move has a tie.
+Both retain the original random draw to preserve the random stream up to the first changed move.
+
+We ran the three builds in shuffled order on the same CPU for each of 21 FRB graphs and 20 fresh seeds.
+The reference build used the source at `6bdc4d8`, before the follow-up SIMD cleanup.
+We checked all 1,260 cliques against their input graphs.
+
+| Target hits | Standard | Every tie | Every 16 steps |
+|---|---:|---:|---:|
+| Seeds 1058301–1058310 | 82 | 52 | 75 |
+| Seeds 1069401–1069410 | 70 | 53 | 85 |
+| Both sets, 420 runs each | 152 | 105 | 160 |
+
+The 16-step variant reached the target alone in 40 pairs and lost 32 pairs.
+It found larger cliques in 50 pairs, tied in 323 and lost in 47.
+Its target hit advantage changed direction between seed sets.
+The results do not justify changing the default search.
+
+Run `make repair` and `python3 repair.py` in this directory to build the variants and verify the archived comparisons.
+For new measurements, use a fresh worktree and move the archived `repair` directory out of the way before running the script.
