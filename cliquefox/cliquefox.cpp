@@ -1014,6 +1014,12 @@ public:
                 if (shared_) shared_->mark_solved();
                 return true;
             }
+#ifdef REPAIR_LIMIT
+            if (step > REPAIR_LIMIT) {
+                std::cerr << "repair_limit=" << REPAIR_LIMIT << '\n';
+                return true;
+            }
+#endif
             if (step == 2048u && best_.size() * 2 < static_cast<std::size_t>(count)) {
                 return false;
             }

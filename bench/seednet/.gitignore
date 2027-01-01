@@ -20,3 +20,5 @@
 /policy/samples/
 /policy/raw/
 /policy/test_model
+/policy/fixed-*
+/policy/steps/raw/

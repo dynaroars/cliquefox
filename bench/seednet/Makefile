@@ -50,3 +50,10 @@ test-policy: policy/test_model
 
 policy/test_model: policy/test_model.cpp $(src)/cliquefox.cpp $(src)/parallel.hpp seednet.hpp weights.hpp policy/features.hpp policy/model.hpp
 	$(CXX) $(CXXFLAGS) -pthread $< -o $@
+
+.PHONY: fixed
+fixed: policy/fixed-baseline policy/fixed-repairnet
+policy/fixed-repairnet: CXXFLAGS += -DSEEDNET -DSTALLED -DREPAIR_NET
+policy/fixed-repairnet: weights.hpp policy/model.hpp policy/features.hpp seednet.hpp
+policy/fixed-baseline policy/fixed-repairnet: $(src)/cliquefox.cpp $(src)/parallel.hpp Makefile
+	$(CXX) $(CXXFLAGS) -DREPAIR_LIMIT=1000000 -pthread $(src)/cliquefox.cpp -o $@

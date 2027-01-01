@@ -27,7 +27,7 @@ def check(r, edges):
         raise ValueError(r)
 
 
-def lane(cpu, names, root, bins, starts):
+def lane(cpu, names, root, bins, starts, step_limit=None):
     os.sched_setaffinity(0, {cpu})
     hashes = {key: digest(binary) for key, binary in bins.items()}
     for name in names:
@@ -42,7 +42,8 @@ def lane(cpu, names, root, bins, starts):
                 random.Random(f'{name}/{seed}').shuffle(order)
                 for solver in order:
                     start = monotonic()
-                    proc = subprocess.run([bins[solver], path, '1', str(seed), '--threads', '1'],
+                    budget = '8' if step_limit else '1'
+                    proc = subprocess.run([bins[solver], path, budget, str(seed), '--threads', '1'],
                                           capture_output=True, timeout=10, check=True, text=True)
                     elapsed = monotonic() - start
                     result = json.loads(proc.stdout)
@@ -53,6 +54,11 @@ def lane(cpu, names, root, bins, starts):
                                elapsed=round(elapsed, 6), inference_us=int(timing[1]) if timing else 0,
                                value=result['value'], target=GRAPHS[name]['target'],
                                vertices=json.dumps(result['vertices']), sha256=HASH[name], binary=hashes[solver])
+                    if step_limit:
+                        capped = f'repair_limit={step_limit}\n' in proc.stderr
+                        if not capped and int(row['value']) != int(row['target']):
+                            raise ValueError('search ended before the step limit')
+                        row.update(step_limit=step_limit, capped=int(capped))
                     if 'plateau' in bins:
                         stats = re.search(r'consultations=(\d+) changed=(\d+)', proc.stderr)
                         if bool(stats) != (solver in ('plateau', 'degree', 'repairnet', 'pair')):
@@ -68,11 +74,11 @@ def lane(cpu, names, root, bins, starts):
             print(name, phase, flush=True)
 
 
-def run(root, bins, starts):
+def run(root, bins, starts, step_limit=None):
     cpus = list(map(int, os.getenv('CPUS', '1,3,5,7,9,11,13').split(',')))
     root.mkdir(parents=True)
     with ProcessPoolExecutor(len(cpus)) as pool:
-        jobs = [pool.submit(lane, cpu, NAMES[i::len(cpus)], root, bins, starts) for i, cpu in enumerate(cpus)]
+        jobs = [pool.submit(lane, cpu, NAMES[i::len(cpus)], root, bins, starts, step_limit) for i, cpu in enumerate(cpus)]
         for job in jobs:
             job.result()
 
