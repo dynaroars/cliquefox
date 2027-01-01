@@ -1,4 +1,4 @@
-"""Run AMC or FastWClq on NPBench's normalized graphs with stage checkpoints."""
+"""Run CliqueFox, AMC or FastWClq on NPBench's normalized graphs."""
 import argparse
 import csv
 import hashlib
@@ -70,9 +70,13 @@ def binary_graph(path, edges):
             stream.write(row.to_bytes(i//8+1, 'little').translate(reverse))
 
 
+def fox_build():
+    binary = ROOT / 'cliquefox/cliquefox'
+    return OUT / 'cliquefox' / hashlib.sha256(binary.read_bytes()).hexdigest()
+
+
 def collect(job):
-    name, digest, cpu, solver = job
-    build = OUT / solver
+    name, digest, cpu, solver, build = job
     os.sched_setaffinity(0, {cpu})
     target = build / (name + '.jsonl')
     graph = graph_path(name)
@@ -82,7 +86,9 @@ def collect(job):
         return
     edges = Edges(graph)
     path = build / (name + '.input')
-    if solver != 'fast':
+    if solver == 'cliquefox':
+        path = graph
+    elif solver != 'fast':
         binary_graph(path, edges)
     else:
         with path.open('w') as f, graph.open() as original:
@@ -93,19 +99,24 @@ def collect(job):
     rows = []
     for seed in SEEDS:
         cmd = [build / solver, path, str(seed)]
-        if solver == 'fast':
+        if solver == 'cliquefox':
+            cmd = [build / solver, path, '1', str(seed), '--mode', 'auto']
+        elif solver == 'fast':
             cmd.extend(['1', '4', '64'])
         start = monotonic()
         try:
             proc = subprocess.run(cmd, capture_output=True,
-                                  timeout=60 if solver == 'native' else 1, check=True)
+                                  timeout={'native': 60, 'cliquefox': 5}.get(solver, 1), check=True)
             output, complete = proc.stdout, True
         except subprocess.TimeoutExpired as exc:
-            if solver == 'native':
+            if solver in ('native', 'cliquefox'):
                 raise
             output, complete = exc.stdout or b'', False
         elapsed = monotonic() - start
-        if solver == 'fast':
+        if solver == 'cliquefox':
+            answer = json.loads(output)
+            vertices, size, stages = answer['vertices'], answer['value'], None
+        elif solver == 'fast':
             found = re.findall(rb'^found ([0-9 ]+)\n', output, re.M)
             if not found:
                 raise ValueError(f'{name} seed {seed} had no checkpoint')
@@ -123,7 +134,8 @@ def collect(job):
         rows.append(dict(graph=name, sha256=digest, cpu=cpu, seed=seed, value=int(size),
                          vertices=vertices, complete=complete, elapsed=round(elapsed, 5),
                          stages=stages))
-    path.unlink()
+    if solver != 'cliquefox':
+        path.unlink()
     tmp = target.with_suffix('.tmp')
     tmp.write_text(''.join(json.dumps(row)+'\n' for row in rows))
     tmp.replace(target)
@@ -137,11 +149,18 @@ def lane(jobs):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('solver', choices=['fast', 'amc', 'native'])
+    parser.add_argument('solver', choices=['cliquefox', 'fast', 'amc', 'native'])
     solver = parser.parse_args().solver
-    build = OUT / solver
+    build = fox_build() if solver == 'cliquefox' else OUT / solver
     build.mkdir(parents=True, exist_ok=True)
-    if solver == 'fast':
+    if solver == 'cliquefox':
+        binary = build / solver
+        data = (ROOT / 'cliquefox/cliquefox').read_bytes()
+        if hashlib.sha256(data).hexdigest() != build.name:
+            raise RuntimeError('CliqueFox changed during setup')
+        binary.write_bytes(data)
+        binary.chmod(0o755)
+    elif solver == 'fast':
         compile_fast(build)
     else:
         compile_amc(build, solver == 'native')
@@ -153,7 +172,7 @@ if __name__ == '__main__':
                 continue
             with (OUT/'paired'/(name+'.jsonl')).open() as log:
                 cpu = json.loads(next(log))['cpus'][0]
-            jobs.setdefault(cpu, []).append((name, r['sha256'], cpu, solver))
+            jobs.setdefault(cpu, []).append((name, r['sha256'], cpu, solver, build))
     with ProcessPoolExecutor(len(jobs)) as pool:
         list(pool.map(lane, jobs.values()))
     missing = [g for batch in jobs.values() for g, *_ in batch if not (build/(g+'.jsonl')).exists()]

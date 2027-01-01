@@ -55,10 +55,11 @@
   <details id="method"><summary>Trial settings and verification</summary>
     <p>The 31 December 2026 snapshot uses seeds 101–105 on an Intel Core i7-13700.
     We used the same logical CPU for all four solvers on a given graph, in separate batches.
+    Other experiments shared the host during the CliqueFox refresh.
     Input reading counts toward the one-second budget.
     Conversion and verification happen outside it.
     The time limits are approximate because solvers check their clocks at different intervals.</p>
-    <p>CliqueFox runs in auto mode.
+    <p>We reran CliqueFox in auto mode at commit <code>2d28777</code> and rechecked the saved NuMVC, FastWClq, and AMC trials.
     NuMVC searches the complement.
     FastWClq 2.0 uses unit weights and the published sampling parameters 4 and 64.
     AMC uses the original sequential settings and stops after 25 stages or one second, whichever comes first.
@@ -75,15 +76,25 @@
 <section id="studies">
   <h2>What the trials show</h2>
   <article>
+    <h3>How did the CliqueFox update affect results?</h3>
+    <p>We compared commits <code>e311c42</code> and <code>2d28777</code> using three seeds per graph and one second per run.
+    The revised solver reached the target in 301 of 363 runs, up from 234.
+    It found a larger clique in 124 paired runs, tied in 237, and found a smaller clique in two.</p>
+    <p>We retested the two losses using 12 fresh seeds per graph.
+    The median rose from 74 to 75 on C2000.9 and fell from 56 to 55.5 on keller6.</p>
+    <p><a href="audit.csv" download>Paired trials and retests ↓</a></p>
+  </article>
+  <article>
     <h3>Does graph size predict the winner?</h3>
-    <p>Choosing CliqueFox through 425 vertices and NuMVC above that threshold gained five vertices in total over CliqueFox on 93 held-out graphs.
+    <p>This study used the earlier CliqueFox build.
+    Choosing CliqueFox through 425 vertices and NuMVC above that threshold gained five vertices in total over CliqueFox on 93 held-out graphs.
     On the 12 disagreements, 11 fresh seeds turned seven into ties.
     Both strategies then totaled 560 on those 12 graphs.</p>
     <p><a href="selection.csv">Graph predictions ↓</a> · <a href="repeat.csv">Repeat medians ↓</a></p>
   </article>
   <article>
     <h3>Do workers explore the same vertices?</h3>
-    <p>Cooperative workers returned the same clique in 99 of 108 trials.
+    <p>With the earlier build, cooperative workers returned the same clique in 99 of 108 trials.
     Their current sets averaged 13.9% Jaccard overlap at matched times, compared with 12.1% for independent workers.
     We sampled up to nine times per run on 12 graphs.
     A set under repair can contain conflicts.</p>
@@ -98,7 +109,7 @@
   </article>
   <article>
     <h3>Longer runs on hard graphs</h3>
-    <p>In <a href="https://github.com/dynaroars/npbench/blob/master/reports/endurance.md">NPBench’s separate endurance study</a>, CliqueFox reached 79 on C2000.9 in five minutes, one above NuMVC.
+    <p>In <a href="https://github.com/dynaroars/npbench/blob/master/reports/endurance.md">NPBench’s separate endurance study</a>, an earlier CliqueFox build reached 79 on C2000.9 in five minutes, one above NuMVC.
     On frb100-40 it reached 95 in 30 minutes, two below NuMVC.
     These experiments used multiple workers and different seed groups, so they stay outside the one-second comparison.</p>
   </article>

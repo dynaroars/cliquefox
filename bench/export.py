@@ -1,4 +1,5 @@
 """Verify witnesses and produce a portable static snapshot of NPBench results."""
+import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 import csv
@@ -8,7 +9,7 @@ import re
 import shutil
 from statistics import median
 
-from compare import ROOT, NP, OUT, SEEDS, Edges, graph_path, verify
+from compare import ROOT, NP, OUT, SEEDS, Edges, fox_build, graph_path, verify
 
 SITE = ROOT / 'docs'
 SOLVERS = ('cliquefox', 'numvc', 'fast', 'amc')
@@ -16,7 +17,7 @@ COLLECTIONS = ('dimacs-ii-clique', 'bhoslib-clique', 'color-additional-cliques')
 
 
 def load(job):
-    record, family = job
+    record, family, fox_dir = job
     name = record['name']
     path = graph_path(name)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -29,6 +30,13 @@ def load(job):
                status=ref['status'], url='https://npbench.roars.dev/search/collection/' +
                record['collection']+'/#'+record['id'], sha256=digest)
     evidence = []
+    replacements = {}
+    if fox_dir:
+        for line in (fox_dir / (name+'.jsonl')).read_text().splitlines():
+            trial = json.loads(line)
+            if trial['seed'] in replacements:
+                raise ValueError(f'duplicate CliqueFox seed on {name}')
+            replacements[trial['seed']] = trial
     native = bool(re.fullmatch(r'brock(200|400|800)_[12]', name))
     for group in ('paired', 'fast', 'amc', 'native'):
         log = OUT / group / (name+'.jsonl')
@@ -36,6 +44,8 @@ def load(job):
             continue
         for line in log.read_text().splitlines():
             r = json.loads(line)
+            if fox_dir and group == 'paired' and r['solver'] == 'cliquefox':
+                r = dict(replacements.pop(r['seed']), solver='cliquefox')
             answer = r.get('answer', r)
             vs = answer['vertices']
             if (r['sha256'] != digest or r['graph'] != name or
@@ -44,6 +54,8 @@ def load(job):
             evidence.append(dict(graph=name, sha256=digest, solver=r.get('solver', group),
                                  seed=r['seed'], value=len(vs), cpu=r['cpus'][0] if 'cpus' in r else r['cpu'],
                                  elapsed_s=r['elapsed'], stages=r.get('stages'), vertices=sorted(vs)))
+    if replacements:
+        raise ValueError(f'unexpected CliqueFox seeds on {name}')
     if len({r['cpu'] for r in evidence}) != 1:
         raise ValueError(f'CPU mismatch for {name}')
     for solver in SOLVERS + (('native',) if native else ()):
@@ -64,6 +76,10 @@ def save(name, rows):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--local-cliquefox', action='store_true',
+                        help='use the trials for the current local CliqueFox binary')
+    fox_dir = fox_build() if parser.parse_args().local_cliquefox else None
     catalog = {}
     for p in sorted((NP/'search/api/instance').glob('*.json')):
         record = json.loads(p.read_text())
@@ -71,7 +87,7 @@ def main():
             key = record['name'], record['graph']['normalized_sha256']
             catalog[key] = record
     with (NP/'reports/selection.csv').open() as f:
-        jobs = [(catalog[r['graph'], r['sha256']], r['family']) for r in csv.DictReader(f)]
+        jobs = [(catalog[r['graph'], r['sha256']], r['family'], fox_dir) for r in csv.DictReader(f)]
     with ProcessPoolExecutor(4) as pool:
         rows, trials = zip(*pool.map(load, jobs))
     if len({r['sha256'] for r in rows}) != len(rows):

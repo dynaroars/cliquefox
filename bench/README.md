@@ -4,6 +4,29 @@ The website in [docs](../docs/) works offline.
 The browser loads a compact summary from `data.js` and reads no trial files.
 The [trial CSV](../docs/trials.csv) preserves the vertex IDs for all four solvers and the separate full-stage AMC comparison.
 
+## Refresh CliqueFox on the same graphs
+
+The 31 December dashboard uses CliqueFox commit `2d28777` with the original NuMVC, FastWClq, and AMC trials.
+The selection, repeat, and worker tables describe the earlier build.
+To refresh only CliqueFox, keep the original NPBench followup logs and run these commands from the repository root.
+
+```sh
+make -C cliquefox test
+python3 bench/compare.py cliquefox
+python3 bench/export.py --local-cliquefox
+```
+
+The runner pins each graph to its original CPU and stores the five trials under `../npbench/build/followup/cliquefox/<binary SHA-256>/`.
+The exporter checks every witness and requires the same graph digest, seeds, and CPU for each solver.
+Use `--local-cliquefox` again when rechecking this snapshot.
+Without the flag, the exporter uses the original paired trials.
+
+The [audit comparison](../docs/audit.csv) records a separate experiment with commits `e311c42` and `2d28777`.
+Both builds used one worker and one second per trial.
+The main comparison used seeds 92133, 92137, and 92141 on all 121 graphs.
+We repeated the two graphs with a loss using 12 fresh seeds from 99441 through 99485 in steps of four.
+The elapsed columns report wall time in seconds on a shared host.
+
 ## Collect a snapshot
 
 Use Linux, Python 3, GCC, and a sibling checkout of [NPBench](https://github.com/dynaroars/npbench) with the portfolio and followup scripts.
