@@ -363,31 +363,34 @@ struct Groups {
         stride = (d <= 32) ? 32 : 64;
 #endif
         forb_bits.resize(cnt);
+#if defined(__AVX2__)
         vec_offset.resize(cnt);
         std::size_t total_bytes = 0;
         for (int g = 0; g < cnt; ++g) {
             const int dg = static_cast<int>(neighbors[g].size());
-            forb_bits[g].assign(static_cast<std::size_t>(d) * dg, 0);
             vec_offset[g] = total_bytes;
             total_bytes += static_cast<std::size_t>(d) * dg * stride;
         }
         vec_storage.assign(total_bytes + 64, 0);
         const auto addr = reinterpret_cast<std::uintptr_t>(vec_storage.data());
         vec_align_base = (32 - (addr & 31)) & 31;
+#endif
 
         for (int g = 0; g < cnt; ++g) {
             if (Clock::now() >= deadline) { width = 0; return; }
             const int dg = static_cast<int>(neighbors[g].size());
-            std::uint8_t* gbase = vec_storage.data() + vec_align_base + vec_offset[g];
+            if (!dg) continue;
+            forb_bits[g].resize(static_cast<std::size_t>(d) * dg);
             for (int vg = 0; vg < d; ++vg) {
                 const int v_idx = g * d + vg;
-                std::uint8_t* vrow = gbase + static_cast<std::size_t>(vg) * dg * stride;
                 std::uint64_t* frow = forb_bits[g].data() + static_cast<std::size_t>(vg) * dg;
                 for (int j = 0; j < dg; ++j) {
                     const int h = neighbors[g][j];
                     const std::uint64_t forb_in_h = full & ~allowed_tmp[static_cast<std::size_t>(h) * n + v_idx];
                     frow[j] = forb_in_h;
-                    std::uint8_t* vec = vrow + static_cast<std::size_t>(j) * stride;
+#if defined(__AVX2__)
+                    auto* vec = vec_storage.data() + vec_align_base + vec_offset[g]
+                                + (vg * dg + j) * stride;
                     if (vec_mode == 1) {
                         std::uint64_t lanes[4] = {0, 0, 0, 0};
                         for (std::uint64_t bits = forb_in_h; bits; bits &= bits - 1) {
@@ -401,6 +404,7 @@ struct Groups {
                             vec[vh] = 1;
                         }
                     }
+#endif
                 }
             }
         }
@@ -499,17 +503,12 @@ class CliqueSearch {
 public:
     CliqueSearch(const Graph& graph, Clock::time_point deadline, std::uint64_t seed, Exchange* shared)
         : graph_(graph), rng_(seed), deadline_(deadline), shared_(shared),
-          log_(shared ? shared->diagnostics() : nullptr),
-          member_(graph_.n, 0), position_(graph_.n, -1),
-          clique_bits_(graph_.words, 0),
-          available_(graph_.words, 0), zero_pen_bits_(graph_.words, ~std::uint64_t{0}),
-          penalty_(graph_.n, 0),
-          plateau_visit_(graph_.n, 0), blocker_cnt_(graph_.n, 0) {
-        if (graph_.words > 0) zero_pen_bits_[graph_.words - 1] = graph_.last_mask;
-        clique_.reserve(graph_.n);
-        penalized_.reserve(graph_.n);
-        ties_.reserve(graph_.n);
-        c1_.reserve(graph_.n);
+          log_(shared ? shared->diagnostics() : nullptr) {}
+
+    void solve(unsigned profile, bool use_repair, bool long_search, bool fresh, double density,
+               const std::vector<int>& overlap) {
+        if (log_) log_->fresh = fresh;
+        if (graph_.n == 0) return;
         rank_.resize(graph_.n);
         std::iota(rank_.begin(), rank_.end(), 0);
         std::sort(rank_.begin(), rank_.end(), [&](int u, int v) {
@@ -517,18 +516,12 @@ public:
                 return graph_.degree[u] > graph_.degree[v];
             return u < v;
         });
-    }
-
-    void solve(unsigned profile, bool use_repair, bool long_search, bool fresh, double density,
-               const std::vector<int>& overlap) {
-        if (log_) log_->fresh = fresh;
-        if (graph_.n == 0) return;
         // Group search may already have published a feasible partial assignment.
         if (best_.empty()) {
             // Parsing or group detection can consume the entire budget.
             // Bound the fallback to one pass over at most 4096 adjacency rows.
             if (use_repair && !fresh && graph_.n <= 4096 && Clock::now() >= deadline_) {
-                std::fill(available_.begin(), available_.end(), ~std::uint64_t{0});
+                available_.assign(graph_.words, ~std::uint64_t{0});
                 for (int v : rank_) {
                     if (!(available_[v >> 6] & (std::uint64_t{1} << (v & 63)))) continue;
                     best_.push_back(v);
@@ -569,22 +562,23 @@ public:
     bool grouped(const Groups& groups) {
         const int d = groups.width;
         const int count = groups.count;
-        const int vec_mode = groups.vec_mode;
-        const int stride = groups.stride;
-        const std::uint64_t full = (d == 64) ? ~std::uint64_t{0} : ((std::uint64_t{1} << d) - 1);
         const bool use_mask = (groups.max_deg <= 64);
 
         std::vector<int> deg(count);
         std::vector<const int*> nbr_ptr(count), rev_ptr(count);
         std::vector<const std::uint64_t*> fb_ptr(count);
-        std::vector<const std::uint8_t*> ov_ptr(count);
         for (int g = 0; g < count; ++g) {
             deg[g] = static_cast<int>(groups.neighbors[g].size());
             nbr_ptr[g] = groups.neighbors[g].data();
             rev_ptr[g] = groups.rev_index[g].data();
             fb_ptr[g] = groups.forb_bits[g].data();
-            ov_ptr[g] = groups.vec_ptr(g);
         }
+
+#if defined(__AVX2__)
+        const int vec_mode = groups.vec_mode;
+        const int stride = groups.stride;
+        std::vector<const std::uint8_t*> ov_ptr(count);
+        for (int g = 0; g < count; ++g) ov_ptr[g] = groups.vec_ptr(g);
 
         // Compact 32B-strided table (4 KB for count<=128) for vec_mode<=1, 64B-strided for vec_mode==2.
         alignas(64) std::uint8_t cost32[128][32]{};
@@ -596,7 +590,8 @@ public:
             if (c < d) excl_masks[c][c] = 0xFF;
         }
 
-#if defined(__AVX2__) && defined(__BMI2__)
+#if defined(__BMI2__)
+        const auto full = (std::uint64_t{1} << std::min(d, 40)) - 1;
         alignas(32) std::uint64_t hb6[4] = {}, lb6[4] = {};
         alignas(32) std::uint64_t ex6[41][4] = {};
         for (int b = 0; b < d && b < 40; ++b) {
@@ -615,10 +610,7 @@ public:
             lane_bit[b] = std::uint64_t{1} << ((b % 10) * 6);
         }
 #endif
-        (void)vec_mode;
-        (void)stride;
-        (void)full;
-        (void)ov_ptr;
+#endif
 
         struct ConfEdge { std::uint16_t a, b, ja, jb; };
         std::vector<int> choice(count, -1);
@@ -642,10 +634,9 @@ public:
             for (int b = 0; b < d; ++b) {
                 if (b == excl) continue;
                 int cnt = 0;
-                const std::uint64_t* frow = fb + static_cast<std::size_t>(b) * dg;
                 for (int j = 0; j < dg; ++j) {
                     const int ch = choice[ng[j]];
-                    if (ch >= 0) cnt += static_cast<int>((frow[j] >> ch) & 1ULL);
+                    if (ch >= 0) cnt += static_cast<int>((fb[b * dg + j] >> ch) & 1ULL);
                 }
                 if (cnt < min_v) { min_v = cnt; ties = std::uint64_t{1} << b; }
                 else if (cnt == min_v) { ties |= std::uint64_t{1} << b; }
@@ -985,11 +976,10 @@ public:
                 const int* ng = nbr_ptr[g];
                 const std::uint64_t* fb = fb_ptr[g];
                 for (int b = 0; b < d; ++b) {
-                    const std::uint64_t* frow = fb + static_cast<std::size_t>(b) * dg;
                     bool ok = true;
                     for (int j = 0; j < dg; ++j) {
                         const int h = ng[j];
-                        if (remaining[h] >= 0 && ((frow[j] >> ext_choice[h]) & 1ULL)) {
+                        if (remaining[h] >= 0 && ((fb[b * dg + j] >> ext_choice[h]) & 1ULL)) {
                             ok = false;
                             break;
                         }
@@ -1349,6 +1339,21 @@ private:
     bool bit_pls(unsigned profile, bool fresh, Clock::time_point phase_end,
                  const std::vector<int>& overlap) {
         const int n = graph_.n;
+        // Grouped, triple and repair-only workers never need swap state.
+        member_.resize(n);
+        position_.assign(n, -1);
+        clique_bits_.resize(graph_.words);
+        available_.resize(graph_.words);
+        zero_pen_bits_.assign(graph_.words, ~std::uint64_t{0});
+        zero_pen_bits_.back() = graph_.last_mask;
+        penalty_.resize(n);
+        plateau_visit_.resize(n);
+        blocker_cnt_.resize(n);
+        clique_.reserve(n);
+        penalized_.reserve(n);
+        ties_.reserve(n);
+        c1_.reserve(n);
+
         const bool has_ov = !overlap.empty();
         struct Phase { SelectMode mode; int pd; int iters; };
         const Phase sched_ov[] = {
