@@ -131,17 +131,17 @@ def summary(threads, limit, name, pairs):
     }
 
 
-def main():
+def main(suites=SUITES):
     if ARCHIVE.exists():
         with gzip.open(ARCHIVE, "rt") as f:
             rows = [json.loads(line) for line in f]
     else:
         rows = [r for p in sorted(RAW.glob("*.json")) for r in json.loads(p.read_text())]
-    count = verify(rows)
+    count = verify(rows, suites)
     print(len(rows), "trials,", count, "verified improvements")
     data = {(r["graph"], r["seed"], r["solver"]): r for r in rows}
     results = []
-    for threads, limit, names, seeds in SUITES:
+    for threads, limit, names, seeds in suites:
         pairs = [(data[g, s, "cpp"], data[g, s, "rust"]) for g in names for s in seeds]
         results.append(summary(threads, limit, "all", pairs))
         print(results[-1])
