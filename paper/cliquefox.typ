@@ -1,5 +1,6 @@
 #import "@preview/cetz:0.4.2": canvas, draw
 #set document(
+  author: "ThanhVu Nguyen",
   title: "CliqueFox: Structure-Aware Local Search for Maximum Clique",
   keywords: ("maximum clique", "local search", "structural detection", "SIMD", "benchmarking"),
 )
@@ -63,7 +64,7 @@
 #align(center)[
   #text(size: 1.4em, weight: "bold")[CliqueFox: Structure-Aware Local Search for Maximum Clique]
   #v(4pt)
-  #text(size: 1.0em)[Anonymous Research Draft]
+  #text(size: 1.0em)[ThanhVu Nguyen]
   #v(2pt)
   // #text(size: 0.9em, fill: luma(80))[December 2026]
   #text(size: 0.9em, fill: luma(80))[January 2027]

@@ -1,6 +1,6 @@
 # CliqueFox Paper
 
-This directory holds the Typst source, bibliography, archived comparison data, and compiled PDF for the anonymous research draft *CliqueFox: Structure-Aware Local Search for Maximum Clique* (January 2027).
+This directory holds the Typst source, bibliography, archived comparison data, and compiled PDF for ThanhVu Nguyen’s research draft *CliqueFox: Structure-Aware Local Search for Maximum Clique* (January 2027).
 The project repository is hosted at https://github.com/dynaroars/cliquefox and the benchmark dashboard is published at https://roars.dev/cliquefox/.
 
 ## Requirements
