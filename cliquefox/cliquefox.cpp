@@ -499,6 +499,10 @@ static std::vector<int> overlap_rank(const Graph& graph, Clock::time_point cutof
     return rank;
 }
 
+#ifdef SEEDNET
+#include "../bench/seednet/seednet.hpp"
+#endif
+
 class CliqueSearch {
 public:
     CliqueSearch(const Graph& graph, Clock::time_point deadline, std::uint64_t seed, Exchange* shared)
@@ -559,7 +563,7 @@ public:
     // Incremental L1-resident pre-packed SIMD grouped min-conflicts search with exact-MVC extraction.
     // Maintains cost32[count][32] (<= 4KB in L1) incrementally via 2x-unrolled sequential vector streams,
     // making evaluate(g) O(1) and avoiding random cache misses.
-    bool grouped(const Groups& groups) {
+    bool grouped(const Groups& groups, [[maybe_unused]] unsigned worker) {
         const int d = groups.width;
         const int count = groups.count;
         const bool use_mask = (groups.max_deg <= 64);
@@ -892,14 +896,35 @@ public:
             add_conflicts([&](int j, int ch) { return (frow[j] >> ch) & 1ULL; });
         };
 
+#ifdef SEEDNET
+        // Keep other workers independent and retain their random starts.
+        const auto start = Clock::now();
+        auto scores = worker == 0 && start < deadline_ ? seednet::predict(groups, deadline_)
+                                                       : std::vector<float>{};
+        if (Clock::now() >= deadline_) scores.clear();
+        if (!worker) {
+            const auto us = std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - start);
+            std::cerr << "seednet_us=" << us.count() << " guided=" << !scores.empty() << '\n';
+        }
+#endif
         std::vector<int> order(count);
         std::iota(order.begin(), order.end(), 0);
         for (int i = count - 1; i > 0; --i) std::swap(order[i], order[rng_.index(i + 1)]);
         for (int g : order) {
             Move mv = evaluate(g);
-            const int pick = pick_nth_bit(mv.ties, rng_.index(popcount(mv.ties)));
+            int pick = pick_nth_bit(mv.ties, rng_.index(popcount(mv.ties)));
+#ifdef SEEDNET
+            if (!scores.empty()) pick = seednet::choose(mv.ties, scores.data() + g * d, pick);
+#endif
             assign_fast(g, pick, mv.min_cost);
         }
+#ifdef SEED_PROBE
+        std::cerr << "initial_conflicts=" << conflicts.size() << '\n';
+#ifdef SEEDNET
+        for (int i = 0; i < static_cast<int>(scores.size()); ++i)
+            std::fprintf(stderr, "score %d %.9g\n", groups.vertex[i], scores[i]);
+#endif
+#endif
 
         // Exact MVC (for <= 24 conflicts) + re-augmenting clique extraction.
         std::vector<int> remaining(count), dropped_groups, clique;
@@ -2104,7 +2129,7 @@ int main(int argc, char** argv) {
             CliqueSearch search(graph, deadline, opts.seed + index, shared);
             if (reduced) {
                 search.triples(triples);
-            } else if (!groups.width || !search.grouped(groups)) {
+            } else if (!groups.width || !search.grouped(groups, index)) {
                 const bool fresh = opts.mode == Mode::Fresh ||
                     (automatic && !groups.width && index > 0 && index + 1 == opts.threads);
                 // In a two-worker auto portfolio the second worker only runs swaps.
