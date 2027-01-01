@@ -1041,7 +1041,7 @@ public:
 
         int last = -1;
 #ifdef POLICY
-        Perturb perturb(rng_);
+        Perturb perturb(rng_, graph_);
 #endif
         std::size_t low = conflicts.size() + 1;
         for (std::uint64_t step = 1; ; ++step) {
@@ -1131,7 +1131,8 @@ public:
             int a = ce.a, b = ce.b;
             if (a == last || (b != last && age[b] < age[a])) std::swap(a, b);
 #ifdef POLICY
-            if (b != last && perturb.reverse(step, conflicts.size())) std::swap(a, b);
+            if (b != last && perturb.reverse(step, conflicts.size(),
+                    step - age[b] < 16, deg[b] > deg[a])) std::swap(a, b);
 #endif
             Move mv = evaluate(a);
             if (mv.delta > 0 && b != last) {

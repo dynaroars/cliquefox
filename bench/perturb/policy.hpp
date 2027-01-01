@@ -3,13 +3,19 @@
 // Reward the decision if the search reaches fewer conflicts within 16 moves.
 struct Perturb {
     struct Arm { unsigned trials = 0, wins = 0; };
-    Arm arms[2];
+    Arm table[16][2];
+    int state = 0;
+    bool dense;
     FastRng random;
     int action = 0, initial = 0, minimum = 0;
     std::uint64_t due = 0, improved = 0;
     std::size_t best = 0;
 
-    explicit Perturb(FastRng rng) : random(rng) { random.next(); }
+    Perturb(FastRng rng, const Graph& graph) : random(rng) {
+        random.next();
+        const auto edges2 = std::accumulate(graph.degree.begin(), graph.degree.end(), 0LL);
+        dense = edges2 >= .89 * graph.n * (graph.n - 1);
+    }
 
     void observe(std::uint64_t step, int conflicts, std::size_t size) {
         if (size > best) {
@@ -19,15 +25,19 @@ struct Perturb {
         if (!due) return;
         minimum = std::min(minimum, conflicts);
         if (step < due && conflicts) return;
+        auto& arms = table[state];
         ++arms[action].trials;
         arms[action].wins += minimum < initial;
         due = 0;
     }
 
-    bool reverse(std::uint64_t step, int conflicts) {
+    bool reverse(std::uint64_t step, int conflicts, bool recent, bool busier) {
         if ((step & 63) || step - improved < 512) return false;
         initial = minimum = conflicts;
         due = step + 16;
+        if (POLICY >= 3)
+            state = 8 * dense + 4 * (conflicts <= 4) + 2 * recent + busier;
+        auto& arms = table[state];
         if (POLICY == 1) {
             action = random.index(2);
         } else {
