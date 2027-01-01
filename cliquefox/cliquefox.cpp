@@ -547,11 +547,19 @@ static inline void update_costs(std::uint8_t (*cost)[Stride], const int* neighbo
 }
 #endif
 
+#ifdef ANTFOX
+#include "../bench/antfox/colony.hpp"
+#endif
+
 class CliqueSearch {
 public:
     CliqueSearch(const Graph& graph, Clock::time_point deadline, std::uint64_t seed, Exchange* shared)
         : graph_(graph), rng_(seed), deadline_(deadline), shared_(shared),
           log_(shared ? shared->diagnostics() : nullptr) {}
+
+#ifdef ANTFOX
+    const antfox::Colony* colony = nullptr;
+#endif
 
     void solve(unsigned profile, bool use_repair, bool long_search, bool fresh, double density,
                const std::vector<int>& overlap) {
@@ -1324,6 +1332,19 @@ private:
                                : ((profile == 0) ? 0 : static_cast<int>(1 + (profile % 4)));
         int phase_rem = schedule[phase_idx].iters;
 
+#ifdef ANTFOX
+        // Sampling and challengers use a separate stream from the baseline.
+        FastRng proposals(rng_.s[0] ^ 0x4c8ede713ULL);
+        auto guide = [&](int original, bool restart, int last) {
+            if (proposals.index(4) != 0) return original;
+            int other = proposals.index(n);
+            if (!restart && (member_[other] || other == last)) other = original;
+            const antfox::Decision input{profile, static_cast<unsigned>(original),
+                static_cast<unsigned>(other), static_cast<unsigned>(best_.size()), restart};
+            return static_cast<int>(antfox::ant_choose(colony, &input, clique_.data(), clique_.size()));
+        };
+#endif
+
         clear_clique();
         add_fast(profile == 0 ? rank_[0] : rng_.index(n));
         rebuild_available();
@@ -1479,7 +1500,6 @@ private:
                 ? 3u : restart_mask;
             const bool do_restart = clique_.empty() || ((optima & rmask) == 0) || (plateau_steps == 0);
             if (do_restart) {
-                clear_clique();
                 int v = -1;
                 if (ph.mode == SelectMode::SubDegree) {
                     v = rank_[rng_.index(std::min(n, 64))];
@@ -1487,6 +1507,10 @@ private:
                     v = pick_random_bit([&](int w) { return zero_pen_bits_[w]; });
                 }
                 if (v < 0) v = rng_.index(n);
+#ifdef ANTFOX
+                v = guide(v, true, last_pert);
+#endif
+                clear_clique();
                 add_fast(v);
                 last_pert = v;
                 rebuild_available();
@@ -1505,6 +1529,9 @@ private:
                     v = rng_.index(n);
                     add_fast(v);
                 } else {
+#ifdef ANTFOX
+                    v = guide(v, false, last_pert);
+#endif
                     for (int i = static_cast<int>(clique_.size()) - 1; i >= 0; --i) {
                         const int u = clique_[i];
                         if (!graph_.adjacent(u, v)) remove_fast(u);
@@ -2046,8 +2073,14 @@ int main(int argc, char** argv) {
             else if (hybrid_dense) stats.report("hybrid-repair");
             else stats.report("bit-pls");
         }
+#ifdef ANTFOX
+        const antfox::Owner colony(antfox::ant_new(n, opts.threads, antfox::variant()), {opts.trace});
+#endif
         auto result = portfolio(opts, [&](unsigned index, Exchange* shared) {
             CliqueSearch search(graph, deadline, opts.seed + index, shared);
+#ifdef ANTFOX
+            search.colony = colony.get();
+#endif
             if (reduced) {
                 search.triples(triples);
             } else if (!groups.width || !search.grouped(groups)) {
