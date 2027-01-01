@@ -2,3 +2,7 @@
 /random
 /online
 /context
+/train
+/offline
+/actions.hpp
+/raw/

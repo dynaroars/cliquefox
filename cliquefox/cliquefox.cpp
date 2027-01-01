@@ -1047,6 +1047,9 @@ public:
         for (std::uint64_t step = 1; ; ++step) {
 #ifdef POLICY
             perturb.observe(step, conflicts.size(), best_.size());
+#if POLICY == 5
+            if (step > 8192) return true;
+#endif
 #endif
             if (conflicts.size() < low ||
                 (conflicts.size() <= 2 && best_.size() < static_cast<std::size_t>(count - 1)) ||

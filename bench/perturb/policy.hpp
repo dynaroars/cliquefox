@@ -3,6 +3,16 @@
 // Reward the decision if the search reaches fewer conflicts within 16 moves.
 struct Perturb {
     struct Arm { unsigned trials = 0, wins = 0; };
+#if POLICY == 5
+    static Arm samples[16][2];
+    ~Perturb() {
+        for (int i = 0; i < 16; ++i)
+            for (int j = 0; j < 2; ++j) {
+                samples[i][j].trials += table[i][j].trials;
+                samples[i][j].wins += table[i][j].wins;
+            }
+    }
+#endif
     Arm table[16][2];
     int state = 0;
     bool dense;
@@ -22,6 +32,7 @@ struct Perturb {
             improved = step;
             best = size;
         }
+        if (POLICY == 4) return;
         if (!due) return;
         minimum = std::min(minimum, conflicts);
         if (step < due && conflicts) return;
@@ -38,7 +49,14 @@ struct Perturb {
         if (POLICY >= 3)
             state = 8 * dense + 4 * (conflicts <= 4) + 2 * recent + busier;
         auto& arms = table[state];
-        if (POLICY == 1) {
+#if POLICY == 4
+        static constexpr bool actions[] = {
+#include "actions.hpp"
+        };
+        static_assert(sizeof(actions) / sizeof(bool) == 16);
+        return actions[state];
+#endif
+        if (POLICY == 1 || POLICY == 5) {
             action = random.index(2);
         } else {
             const double bonus = 0.5 * std::log(2.0 + arms[0].trials + arms[1].trials);
@@ -50,3 +68,7 @@ struct Perturb {
         return action;
     }
 };
+
+#if POLICY == 5
+Perturb::Arm Perturb::samples[16][2];
+#endif
