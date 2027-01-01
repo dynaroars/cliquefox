@@ -1,4 +1,5 @@
 mod graph;
+mod groups;
 mod parallel;
 mod repair;
 mod rng;
@@ -42,8 +43,17 @@ fn solve(mut opts: Options) -> Result<(), &'static str> {
     } else {
         None
     };
+    let groups = if auto && triples.is_none() && density >= 0.5 {
+        groups::Groups::detect(&g, end)
+    } else {
+        None
+    };
     let now = Instant::now();
-    let overlap = if auto && (128..=2048).contains(&n) && (0.4..=0.8).contains(&density) && cv < 0.2
+    let overlap = if auto
+        && groups.is_none()
+        && (128..=2048).contains(&n)
+        && (0.4..=0.8).contains(&density)
+        && cv < 0.2
     {
         g.overlap(now + end.saturating_duration_since(now) / 8)
     } else {
@@ -53,12 +63,15 @@ fn solve(mut opts: Options) -> Result<(), &'static str> {
         && n <= 4096
         && (density >= 0.8
             || (auto
+                && groups.is_none()
                 && overlap.is_empty()
                 && density >= 0.4
                 && cv < 0.2
                 && n * n.saturating_sub(1) / 2 - edges <= 300000));
     let plan = if triples.is_some() {
         "triples"
+    } else if groups.is_some() {
+        "grouped"
     } else if primary {
         "dense-repair"
     } else if hybrid {
@@ -76,7 +89,13 @@ fn solve(mut opts: Options) -> Result<(), &'static str> {
         if let Some(t) = &triples {
             return t.search(w);
         }
-        w.fresh = opts.mode == Mode::Fresh || (auto && w.index > 0 && w.index + 1 == opts.threads);
+        if let Some(groups) = &groups
+            && groups.search(w)
+        {
+            return;
+        }
+        w.fresh = opts.mode == Mode::Fresh
+            || (auto && groups.is_none() && w.index > 0 && w.index + 1 == opts.threads);
         if n == 0 {
             return;
         }

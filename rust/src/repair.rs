@@ -309,7 +309,7 @@ fn cheapest(cost: &[u32], age: &[u32]) -> Option<usize> {
     #[cfg(all(target_arch = "x86_64", target_feature = "avx2"))]
     {
         use std::arch::x86_64::*;
-        for chunk in cost.chunks_exact(8) {
+        for chunk in cost.as_chunks::<8>().0 {
             // SAFETY: AVX2 is enabled, and chunk contains eight initialized u32s.
             let mask = unsafe {
                 let row = _mm256_loadu_si256(chunk.as_ptr().cast());

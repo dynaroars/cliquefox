@@ -133,9 +133,6 @@ impl Worker<'_> {
     pub fn stopped(&self) -> bool {
         self.solved() || Instant::now() >= self.deadline
     }
-    pub fn logging(&self) -> bool {
-        self.log.is_some()
-    }
     fn event(&mut self, kind: &str) {
         if let Some(l) = &mut self.log {
             if self.best.len() <= l.high {
