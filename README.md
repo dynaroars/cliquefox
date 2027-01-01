@@ -31,6 +31,11 @@ make -C cliquefox
 cliquefox/cliquefox graph.dimacs --time 10 --seed 42 --threads 4
 ```
 
+The Makefile defaults to C++23 and optimizes for the build machine.
+CliqueFox uses the standard library, POSIX file APIs and optional x86 intrinsics.
+The standard bit operations require C++20, and a small fallback supports NPBench's C++17 build.
+For a portable CPU build, omit `-march=native`, e.g., `make -B -C cliquefox CXXFLAGS="-O3 -std=c++23 -Wall -Wextra" test`.
+
 Use `cliquefox/cliquefox --help` for search options.
 The time limit includes reading the input and is approximate.
 If a repair worker reaches its deadline before starting search and has no clique yet, it makes one greedy pass in descending degree order on graphs of at most 4,096 vertices.
