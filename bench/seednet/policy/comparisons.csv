@@ -1,0 +1,6 @@
+candidate,control,candidate_only,control_only,graphs_won,graphs_tied,graphs_lost,p
+repairnet,baseline,26,36,4,8,9,0.27002
+repairnet,pair,28,41,4,9,8,0.1748
+repairnet,plateau,25,38,3,9,9,0.19141
+plateau,baseline,34,31,7,6,8,0.85919
+pair,baseline,33,30,9,6,6,0.82208

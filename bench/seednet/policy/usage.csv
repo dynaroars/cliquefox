@@ -1,0 +1,4 @@
+solver,runs,active,median_lookups,lookups,changed,change_pct
+plateau,420,420,104544.5,33517195,19037570,56.8
+pair,420,420,104082.0,32961594,16482847,50.01
+repairnet,420,420,96870.5,31766188,15887653,50.01

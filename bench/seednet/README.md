@@ -81,3 +81,8 @@ The results do not justify changing the default search.
 
 Run `make repair` and `python3 repair.py` in this directory to build the variants and verify the archived comparisons.
 For new measurements, use a fresh worktree and move the archived `repair` directory out of the way before running the script.
+
+## Repair after a stall
+
+The [cached-score experiment](local/README.md) compares a fixed schedule with a rule that waits for search to stall.
+The [repair model experiment](policy/README.md) trains a separate predictor for tied moves, checks it on independently generated graphs and compares search under equal time and step limits.
