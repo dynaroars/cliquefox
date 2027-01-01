@@ -1,13 +1,11 @@
 #include "parallel.hpp"
 #include <algorithm>
 #include <chrono>
-#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <fcntl.h>
-#include <fstream>
+#include <memory>
 #include <iostream>
 #include <numeric>
 #include <stdexcept>
@@ -98,12 +96,19 @@ static Graph parse_dimacs_buffer(const unsigned char* data, std::size_t size) {
     const unsigned char* end = data + size;
 
     auto skip_ws = [&]() { while (p < end && *p <= ' ') ++p; };
+    auto skip_horizontal = [&]() {
+        while (p < end && (*p == ' ' || *p == '\t')) ++p;
+    };
+    auto record_end = [&]() {
+        skip_horizontal();
+        return p == end || *p == '\r' || *p == '\n';
+    };
     auto skip_line = [&]() {
         while (p < end && *p != '\n') ++p;
         if (p < end) ++p;
     };
     auto parse_int = [&](int& out) -> bool {
-        skip_ws();
+        skip_horizontal();
         if (p < end && *p == '+') ++p;
         if (p >= end || static_cast<unsigned>(*p - '0') >= 10u) return false;
         int val = 0;
@@ -121,7 +126,8 @@ static Graph parse_dimacs_buffer(const unsigned char* data, std::size_t size) {
     };
 
     Graph graph;
-    bool header = false;
+    int declared = -1;
+    std::size_t records = 0;
     while (true) {
         skip_ws();
         if (p >= end) break;
@@ -129,23 +135,24 @@ static Graph parse_dimacs_buffer(const unsigned char* data, std::size_t size) {
         if (p < end && *p > ' ' && kind != 'c' && kind != '%')
             throw std::runtime_error("unexpected DIMACS record");
         if (kind == 'e') {
-            if (!header) throw std::runtime_error("invalid DIMACS edge");
+            if (declared < 0) throw std::runtime_error("invalid DIMACS edge");
             int u = 0, v = 0;
-            if (!parse_int(u) || !parse_int(v) || u < 1 || u > graph.n || v < 1 || v > graph.n)
+            if (!parse_int(u) || !parse_int(v) || !record_end() ||
+                u < 1 || u > graph.n || v < 1 || v > graph.n)
                 throw std::runtime_error("invalid DIMACS edge");
+            ++records;
             if (u != v) graph.add_edge(u - 1, v - 1);
         } else if (kind == 'c' || kind == '%') {
             skip_line();
         } else if (kind == 'p') {
-            skip_ws();
+            skip_horizontal();
             const unsigned char* fmt_start = p;
             while (p < end && *p > ' ') ++p;
             const std::size_t fmt_len = static_cast<std::size_t>(p - fmt_start);
             bool ok_fmt = (fmt_len == 4 && std::memcmp(fmt_start, "edge", 4) == 0) ||
                           (fmt_len == 3 && std::memcmp(fmt_start, "col", 3) == 0);
-            int n_val = -1, m_val = -1;
-            if (header || !ok_fmt || !parse_int(n_val) || !parse_int(m_val) ||
-                n_val < 0 || m_val < 0)
+            int n_val = -1;
+            if (declared >= 0 || !ok_fmt || !parse_int(n_val) || !parse_int(declared) || !record_end())
                 throw std::runtime_error("invalid DIMACS header");
             graph.n = n_val;
             graph.words = graph.n / 64 + (graph.n % 64 != 0);
@@ -154,23 +161,24 @@ static Graph parse_dimacs_buffer(const unsigned char* data, std::size_t size) {
                 : ~std::uint64_t{0};
             graph.edges.assign(static_cast<std::size_t>(graph.n) * graph.words, 0);
             graph.degree.assign(graph.n, 0);
-            header = true;
         } else {
             throw std::runtime_error("unexpected DIMACS record");
         }
     }
-    if (!header) throw std::runtime_error("missing DIMACS header");
+    if (declared < 0) throw std::runtime_error("missing DIMACS header");
+    if (records != static_cast<std::size_t>(declared))
+        std::cerr << "warning: DIMACS header declares " << declared << " edges, read " << records << '\n';
     return graph;
 }
 
 static Graph read_graph(const std::string& path) {
-    int fd = ::open(path.c_str(), O_RDONLY);
-    if (fd < 0) throw std::runtime_error("cannot open graph");
+    std::unique_ptr<std::FILE, int (*)(std::FILE*)> in(std::fopen(path.c_str(), "rb"), &std::fclose);
+    if (!in) throw std::runtime_error("cannot open graph");
+    const int fd = ::fileno(in.get());
     struct stat st;
     if (::fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0) {
         const std::size_t sz = static_cast<std::size_t>(st.st_size);
         void* mapped = ::mmap(nullptr, sz, PROT_READ, MAP_PRIVATE, fd, 0);
-        ::close(fd);
         if (mapped != MAP_FAILED) {
             ::madvise(mapped, sz, MADV_SEQUENTIAL);
             try {
@@ -182,13 +190,14 @@ static Graph read_graph(const std::string& path) {
                 throw;
             }
         }
-    } else {
-        ::close(fd);
     }
-    std::ifstream in(path, std::ios::binary);
-    if (!in) throw std::runtime_error("cannot open graph");
-    std::vector<unsigned char> data((std::istreambuf_iterator<char>(in)),
-                                    std::istreambuf_iterator<char>());
+    // A FIFO may have only one writer. Keep the original stream open.
+    std::vector<unsigned char> data;
+    unsigned char buffer[16384];
+    while (const auto count = std::fread(buffer, 1, sizeof(buffer), in.get()))
+        data.insert(data.end(), buffer, buffer + count);
+    if (std::ferror(in.get())) throw std::runtime_error("cannot read graph");
+    if (data.empty()) throw std::runtime_error("missing DIMACS header");
     return parse_dimacs_buffer(data.data(), data.size());
 }
 
@@ -485,7 +494,7 @@ public:
           member_(graph_.n, 0), position_(graph_.n, -1),
           clique_bits_(graph_.words, 0),
           available_(graph_.words, 0), zero_pen_bits_(graph_.words, ~std::uint64_t{0}),
-          penalty_(graph_.n, 0), penalized_pos_(graph_.n, -1),
+          penalty_(graph_.n, 0),
           plateau_visit_(graph_.n, 0), blocker_cnt_(graph_.n, 0) {
         if (graph_.words > 0) zero_pen_bits_[graph_.words - 1] = graph_.last_mask;
         clique_.reserve(graph_.n);
@@ -505,8 +514,11 @@ public:
                const std::vector<int>& overlap) {
         if (log_) log_->fresh = fresh;
         if (graph_.n == 0) return;
-        best_.push_back(rank_[0]);
-        if (shared_) shared_->publish(1, best_);
+        // Group search may already have published a feasible partial assignment.
+        if (best_.empty()) {
+            best_.push_back(rank_[0]);
+            if (shared_) shared_->publish(1, best_);
+        }
 
         const bool dense = !fresh && use_repair;
         if (!dense) {
@@ -518,7 +530,7 @@ public:
         if (density < 0.85 && graph_.degree[rank_.back()] <= 0.98 * graph_.n) {
             const auto phase_end = now + std::min((deadline_ - now) / 5,
                 std::chrono::duration_cast<Clock::duration>(std::chrono::milliseconds(200)));
-            if (Clock::now() < phase_end) bit_pls(profile, false, phase_end, overlap);
+            if (Clock::now() < phase_end && bit_pls(profile, false, phase_end, overlap)) return;
         }
         if (!stopped()) {
             if (shared_) shared_->adopt(static_cast<int>(best_.size()), best_);
@@ -1019,7 +1031,7 @@ public:
                 low = std::min(low, conflicts.size());
                 extract();
             }
-            if (conflicts.empty()) {
+            if (best_.size() == static_cast<std::size_t>(count)) {
                 if (shared_) shared_->mark_solved();
                 return true;
             }
@@ -1175,7 +1187,7 @@ private:
     std::vector<int> best_;
     std::vector<std::uint64_t> available_;
     std::vector<std::uint64_t> zero_pen_bits_;
-    std::vector<int> penalty_, penalized_, penalized_pos_;
+    std::vector<int> penalty_, penalized_;
     std::vector<std::uint32_t> plateau_visit_;
     std::uint32_t plateau_id_ = 1;
     std::vector<int> ties_;
@@ -1361,7 +1373,7 @@ private:
         }
     }
 
-    void bit_pls(unsigned profile, bool fresh, Clock::time_point phase_end,
+    bool bit_pls(unsigned profile, bool fresh, Clock::time_point phase_end,
                  const std::vector<int>& overlap) {
         const int n = graph_.n;
         const bool has_ov = !overlap.empty();
@@ -1414,7 +1426,7 @@ private:
             grow_bit(ph.mode, pid, phase_end, overlap);
             if (best_.size() == deg_bound) {
                 if (shared_) shared_->mark_solved();
-                return;
+                return true;
             }
 
             int plateau_steps = 0;
@@ -1507,7 +1519,6 @@ private:
 
             for (int u : clique_) {
                 if (penalty_[u] == 0) {
-                    penalized_pos_[u] = static_cast<int>(penalized_.size());
                     penalized_.push_back(u);
                     zero_pen_bits_[u >> 6] &= ~(std::uint64_t{1} << (u & 63));
                 }
@@ -1520,9 +1531,7 @@ private:
                     if (--penalty_[v] == 0) {
                         const int last = penalized_.back();
                         penalized_[i] = last;
-                        penalized_pos_[last] = i;
                         penalized_.pop_back();
-                        penalized_pos_[v] = -1;
                         zero_pen_bits_[v >> 6] |= std::uint64_t{1} << (v & 63);
                     }
                 }
@@ -1537,6 +1546,9 @@ private:
                 shared_->adopt(static_cast<int>(best_.size()), best_)) {
                 clear_clique();
                 for (int v : best_) add_fast(v);
+                // Import and restart periods coincide. Grow the imported clique first.
+                rebuild_available();
+                continue;
             }
 
             const std::uint64_t rmask = (ph.mode == SelectMode::SubDegree || ph.mode == SelectMode::Overlap)
@@ -1579,6 +1591,95 @@ private:
                 rebuild_available();
             }
         }
+        return false;
+    }
+
+    // A maximum independent set in the complement is a maximum clique.
+    bool solve_bipartite(const std::vector<int>& head, const std::vector<std::uint16_t>& nbr) {
+        const int n = graph_.n;
+        std::vector<int> side(n, -1), queue;
+        queue.reserve(n);
+        for (int root = 0; root < n; ++root) {
+            if (side[root] >= 0) continue;
+            side[root] = 0;
+            queue.clear();
+            queue.push_back(root);
+            for (std::size_t i = 0; i < queue.size(); ++i) {
+                const int u = queue[i];
+                for (int k = head[u]; k < head[u + 1]; ++k) {
+                    const int v = nbr[k];
+                    if (side[v] == side[u]) return false;
+                    if (side[v] >= 0) continue;
+                    side[v] = 1 - side[u];
+                    queue.push_back(v);
+                }
+            }
+        }
+
+        // Start with a maximal matching, then augment along alternating paths.
+        std::vector<int> mate(n, -1), parent(n);
+        for (int u = 0; u < n; ++u) {
+            if (side[u]) continue;
+            for (int k = head[u]; k < head[u + 1]; ++k) {
+                const int v = nbr[k];
+                if (mate[v] >= 0) continue;
+                mate[u] = v;
+                mate[v] = u;
+                break;
+            }
+        }
+        while (true) {
+            std::fill(parent.begin(), parent.end(), -1);
+            queue.clear();
+            for (int u = 0; u < n; ++u) {
+                if (!side[u] && mate[u] < 0) {
+                    parent[u] = u;
+                    queue.push_back(u);
+                }
+            }
+            int end = -1;
+            for (std::size_t i = 0; i < queue.size() && end < 0; ++i) {
+                const int u = queue[i];
+                for (int k = head[u]; k < head[u + 1]; ++k) {
+                    const int v = nbr[k];
+                    if (parent[v] >= 0) continue;
+                    parent[v] = u;
+                    if (mate[v] < 0) {
+                        end = v;
+                        break;
+                    }
+                    parent[mate[v]] = v;
+                    queue.push_back(mate[v]);
+                }
+            }
+            if (end < 0) break;
+            while (end >= 0) {
+                const int u = parent[end];
+                mate[end] = u;
+                std::swap(end, mate[u]);
+            }
+            if (stopped()) {
+                // Keep a feasible color class if the matching budget expires.
+                const int left = std::count(side.begin(), side.end(), 0);
+                if (std::max(left, n - left) > static_cast<int>(best_.size())) {
+                    best_.clear();
+                    for (int v = 0; v < n; ++v)
+                        if (side[v] == (left < n - left)) best_.push_back(v);
+                }
+                return true;
+            }
+        }
+
+        // By König's theorem, reachable left and unreachable right vertices
+        // form a maximum independent set when no augmenting path remains.
+        best_.clear();
+        for (int v = 0; v < n; ++v)
+            if (side[v] ? parent[v] < 0 : parent[v] >= 0) best_.push_back(v);
+        if (shared_) {
+            shared_->publish(static_cast<int>(best_.size()), best_);
+            shared_->mark_solved();
+        }
+        return true;
     }
 
     // Flat-CSR weighted repair with merged bit-31 eff_cost, packed VState,
@@ -1648,48 +1749,8 @@ private:
 
         for (int v = 0; v < n; ++v) age[v] = static_cast<std::uint32_t>(rng_.index(n));
 
-        // On sparse complements, check if the complement is bipartite: taking the larger
-        // color class of each connected component yields an immediate high-quality clique
-        // (and is provably optimal for regular bipartite complements such as hypercubes).
         const bool sparse = n >= 512 && m_comp <= 6 * n;
-        if (m_comp <= 6 * n) {
-            std::vector<std::int8_t> color(n, -1);
-            std::vector<int> q;
-            q.reserve(n);
-            std::vector<int> bip_clq;
-            bip_clq.reserve(n);
-            bool bipartite = true;
-            for (int s = 0; s < n && bipartite; ++s) {
-                if (color[s] != -1) continue;
-                color[s] = 0;
-                q.clear();
-                q.push_back(s);
-                std::size_t qh = 0;
-                int c0 = 0, c1 = 0;
-                while (qh < q.size() && bipartite) {
-                    const int u = q[qh++];
-                    if (color[u] == 0) ++c0; else ++c1;
-                    for (int k = head[u], e = head[u + 1]; k < e; ++k) {
-                        const int v = nbr_v[k];
-                        if (color[v] == -1) {
-                            color[v] = static_cast<std::int8_t>(color[u] ^ 1);
-                            q.push_back(v);
-                        } else if (color[v] == color[u]) {
-                            bipartite = false;
-                            break;
-                        }
-                    }
-                }
-                if (bipartite) {
-                    const std::int8_t win = (c0 >= c1) ? 0 : 1;
-                    for (int u : q) if (color[u] == win) bip_clq.push_back(u);
-                }
-            }
-            if (bipartite && bip_clq.size() > best_.size()) {
-                best_ = std::move(bip_clq);
-                if (shared_) shared_->publish(static_cast<int>(best_.size()), best_);
-            }
-        }
+        if (m_comp <= 6 * n && solve_bipartite(head, nbr_v)) return;
 
         const int blocks = (n + 63) / 64;
         std::vector<std::uint64_t> affected;
@@ -1802,12 +1863,6 @@ private:
         };
 
         for (std::uint64_t iteration = n; ; ++iteration) {
-            if ((iteration & 255u) == 0) {
-                if (shared_ && shared_->is_solved()) break;
-                const auto tick = Clock::now();
-                if (tick >= deadline_) break;
-                if (log_) log_->sample(tick, deadline_, "repair", sel_log);
-            }
             const auto step = static_cast<std::uint32_t>(iteration);
             const bool expand = active.empty();
             if (expand) {
@@ -1822,6 +1877,12 @@ private:
                 }
                 dropped = -1;
                 next_restart = iteration + restart_interval;
+            }
+            if ((iteration & 255u) == 0) {
+                if (shared_ && shared_->is_solved()) break;
+                const auto tick = Clock::now();
+                if (tick >= deadline_) break;
+                if (log_) log_->sample(tick, deadline_, "repair", sel_log);
             }
             if (shared_ && (step & 4095u) == 0 &&
                 shared_->adopt(static_cast<int>(best_.size()), best_)) {
@@ -2061,20 +2122,18 @@ int main(int argc, char** argv) {
             else if (hybrid_dense) stats.report("hybrid-repair");
             else stats.report("bit-pls");
         }
-        auto result = portfolio(opts, false, [&](unsigned index, Exchange* shared, unsigned profile) {
-            const bool fresh = opts.mode == Mode::Fresh ||
-                (automatic && !groups.width && index > 0 && index + 1 == opts.threads);
+        auto result = portfolio(opts, false, [&](unsigned index, Exchange* shared) {
             CliqueSearch search(graph, deadline, opts.seed + index, shared);
-            if (reduced && opts.mode != Mode::Fresh) {
+            if (reduced) {
                 search.triples(triples);
-            } else if (groups.width && opts.mode != Mode::Fresh) {
-                if (!search.grouped(groups)) {
-                    const bool use_rep = repair_primary || (hybrid_dense && (opts.threads == 1 || index == 1 || (index % 4 == 2)));
-                    search.solve(profile, use_rep, long_search, fresh, stats.density, overlap);
-                }
-            } else {
-                const bool use_rep = repair_primary || (hybrid_dense && (opts.threads == 1 || index == 1 || (index % 4 == 2)));
-                search.solve(profile, use_rep, long_search, fresh, stats.density, overlap);
+            } else if (!groups.width || !search.grouped(groups)) {
+                const bool fresh = opts.mode == Mode::Fresh ||
+                    (automatic && !groups.width && index > 0 && index + 1 == opts.threads);
+                // In a two-worker auto portfolio the second worker only runs swaps.
+                const bool repair_worker = opts.threads == 1 || (automatic && opts.threads == 2)
+                    || index == 1 || index % 4 == 2;
+                search.solve(index, repair_primary || (hybrid_dense && repair_worker),
+                             long_search, fresh, stats.density, overlap);
             }
             return search.result();
         });

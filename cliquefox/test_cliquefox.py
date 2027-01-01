@@ -1,6 +1,7 @@
 """Run against the local build with make test."""
 from itertools import combinations
 import json
+import os
 from pathlib import Path
 import random
 import subprocess
@@ -9,7 +10,7 @@ import unittest
 
 
 class CliqueFoxTests(unittest.TestCase):
-    def solve(self, n, edges, mode, threads=1, plan=None, seconds=0.05):
+    def solve(self, n, edges, mode, threads=1, plan=None, seconds=0.05, repair_worker=None):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'graph.dimacs'
             path.write_text(f'p edge {n} {len(edges)}\n' +
@@ -32,6 +33,9 @@ class CliqueFoxTests(unittest.TestCase):
         self.assertEqual(answer['value'], len(answer['vertices']))
         workers = [json.loads(line) for line in result.stderr.splitlines() if line.startswith('{')]
         self.assertEqual(len(workers), threads)
+        if repair_worker is not None:
+            phases = {sample['phase'] for sample in workers[repair_worker]['samples']}
+            self.assertIn('repair', phases)
         for worker in workers:
             verify(worker['vertices'])
             if worker['fresh']:
@@ -56,7 +60,7 @@ class CliqueFoxTests(unittest.TestCase):
     def test_partition(self):
         # Each of eight groups is independent. Consecutive groups forbid
         # choosing equal offsets, so any alternating assignment is feasible.
-        for width in (4, 15, 23, 64):
+        for width in (4, 15, 23, 32, 33, 40, 41, 64):
             n = 8 * width
             edges = {(u+1, v+1) for u, v in combinations(range(n), 2)
                      if u // width != v // width and v - u != width}
@@ -90,6 +94,15 @@ class CliqueFoxTests(unittest.TestCase):
         edges.add((1, 2))
         self.solve(n, edges, 'auto', plan='dense-repair')
 
+    def test_grouped_fallback(self):
+        # Group search splits each independent part into four groups.
+        # Its partial assignment is already optimal when it switches engines.
+        edges = {(u+1, v+1) for u, v in combinations(range(48), 2)
+                 if u // 16 != v // 16}
+        for threads in (1, 4):
+            size, _ = self.solve(48, edges, 'auto', threads, plan='grouped')
+            self.assertEqual(size, 3)
+
     def test_triangle_reduction(self):
         # All four triples of a four-vertex core occur four times. Any
         # two core vertices are compatible with all 16 triangles.
@@ -116,14 +129,76 @@ class CliqueFoxTests(unittest.TestCase):
         size, _ = self.solve(n, edges, 'auto', seconds=0.3)
         self.assertEqual(size, 257)
 
+    def test_bipartite_complement(self):
+        # The double star has four independent leaves but only three vertices
+        # on either side. The path requires undoing the greedy match (7, 8).
+        missing = {(1, 2), (1, 3), (1, 4), (2, 5), (2, 6),
+                   (7, 8), (7, 9), (8, 10)}
+        edges = set(combinations(range(1, 66), 2)) - missing
+        size, _ = self.solve(65, edges, 'auto', plan='dense-repair')
+        self.assertEqual(size, 61)
+
+    def test_sparse_odd_cycle(self):
+        # Force the sparse block-minimum path after bipartite detection fails.
+        missing = {(1, 2), (2, 513), (1, 513)}
+        edges = set(combinations(range(1, 514), 2)) - missing
+        size, _ = self.solve(513, edges, 'auto', seconds=0.1)
+        self.assertEqual(size, 511)
+
+    def test_single_writer_fifo(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'graph.pipe'
+            os.mkfifo(path)
+            with subprocess.Popen([Path(__file__).with_name('cliquefox'), path, '0.05'],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+                try:
+                    fd = os.open(path, os.O_WRONLY)
+                    try:
+                        os.write(fd, b'p edge 2 1\ne 1 2\n')
+                    finally:
+                        os.close(fd)
+                    out, _ = proc.communicate(timeout=5)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                self.assertEqual(json.loads(out)['vertices'], [1, 2])
+
     def test_vertex_parser(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'edge.dimacs'
-            for edge in ('0 1', '1 4', '1', '-1 2', '4294967297 2', '1 2x'):
+            for edge in ('0 1', '1 4', '1', '-1 2', '4294967297 2', '1 2x',
+                         '1\n2', '1 2 e 2 3'):
                 path.write_text('p edge 3 1\ne ' + edge)
                 r = subprocess.run([Path(__file__).with_name('cliquefox'), path, '0.01'],
                                    capture_output=True, timeout=5)
                 self.assertEqual(r.returncode, 2, edge)
+
+    def test_edge_count_warning(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'truncated.dimacs'
+            path.write_bytes(b'p col 3 3\r\ne 1 2\r\n')
+            result = subprocess.run([Path(__file__).with_name('cliquefox'), path, '0.05'],
+                                    capture_output=True, text=True, check=True, timeout=5)
+            self.assertIn('declares 3 edges, read 1', result.stderr)
+            self.assertEqual(json.loads(result.stdout)['vertices'], [1, 2])
+
+    def test_degree_bound_without_diagnostics(self):
+        # The degree bound proves optimality before the repair phase begins.
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'clique.dimacs'
+            edges = list(combinations(range(1, 86), 2))
+            path.write_text(f'p edge 100 {len(edges)}\n' +
+                            ''.join(f'e {u} {v}\n' for u, v in edges))
+            result = subprocess.run([Path(__file__).with_name('cliquefox'), path, '10'],
+                                    capture_output=True, check=True, timeout=3)
+            self.assertEqual(json.loads(result.stdout)['vertices'], list(range(1, 86)))
+
+    def test_two_worker_hybrid(self):
+        rng = random.Random(99)
+        edges = {p for p in combinations(range(1, 101), 2) if rng.random() < .6}
+        _, roles = self.solve(100, edges, 'auto', 2, plan='hybrid-repair',
+                              seconds=0.2, repair_worker=0)
+        self.assertEqual(roles, [False, True])
 
     def test_roles(self):
         rng = random.Random(851)

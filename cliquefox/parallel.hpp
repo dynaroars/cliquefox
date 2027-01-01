@@ -289,8 +289,7 @@ Solution portfolio(const Options& opts, bool minimize, Search search) {
         const bool share = opts.threads > 1 && (adaptive || opts.mode == Mode::Cooperative);
         const bool publish_only = !share || (adaptive && index == 0);
         Exchange exchange(best, publish_only ? UINT_MAX : adaptive ? 2 * index : 0, log);
-        auto local = search(index, share || opts.trace || log || opts.threads > 1 ? &exchange : nullptr,
-                            adaptive ? index : index);
+        auto local = search(index, opts.trace || log || opts.threads > 1 ? &exchange : nullptr);
         best.publish(local.value, local.witness);
         if (log) log->final = std::move(local.witness);
     };
