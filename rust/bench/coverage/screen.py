@@ -7,17 +7,19 @@ import os
 import random
 import subprocess
 import sys
+import threading
 from statistics import mean
 
 op = sys.argv[1]
 budget = float(sys.argv[2])
 seeds = range(int(sys.argv[3]), int(sys.argv[3]) + int(sys.argv[4]))
 builds = sys.argv[5:]
-names = [
-    r
-    for r in csv.DictReader(open("docs/results.csv"))
-    if r["name"].startswith(("frb50", "frb53", "frb56", "frb59"))
-]
+with open("docs/results.csv") as input_file:
+    names = [
+        r
+        for r in csv.DictReader(input_file)
+        if r["name"].startswith(("frb50", "frb53", "frb56", "frb59"))
+    ]
 cpus = [*range(0, 16, 2), *range(16, 24)]
 if os.getenv("PERF"):
     cpus = cpus[:8]
@@ -53,7 +55,7 @@ def lane(i):
             best = max(
                 (x for x in trace if x["elapsed_s"] <= budget),
                 key=lambda x: x["value"],
-                default=dict(value=0, witness=[], elapsed_s=budget),
+                default={"value": 0, "witness": [], "elapsed_s": budget},
             )
             hit = best["value"] >= int(g["target"])
             row = [
@@ -71,8 +73,6 @@ def lane(i):
                 f.flush()
                 results.append(row)
 
-
-import threading
 
 lock = threading.Lock()
 results = []

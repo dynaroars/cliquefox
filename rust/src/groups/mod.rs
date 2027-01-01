@@ -1,7 +1,6 @@
 //! A valid clique uses at most one vertex from each independent group.
 //! All local values are translated back through vertex before publication.
 mod cost;
-mod lns;
 use crate::{
     Graph, Worker,
     graph::{bits, intersection},
@@ -89,6 +88,8 @@ pub struct Groups {
     layout: Layout,
     masks: Vec<[Block; 2]>,
     indexed: bool,
+    blocked: Vec<[u32; 64]>,
+    adjacency: Vec<u64>,
 }
 impl Groups {
     pub fn detect(g: &Graph, deadline: Instant) -> Option<Self> {
@@ -175,7 +176,32 @@ impl Groups {
                 rows,
             });
         }
+        // Use one u32 per group to intersect a proposed value with all
+        // current choices at once. Non-neighbors have empty forbidden sets.
+        let mut blocked = vec![];
+        let mut adjacency = vec![];
+        if d <= 32
+            && count <= 64
+            && cfg!(all(
+                target_arch = "x86_64",
+                target_feature = "avx2",
+                target_feature = "bmi2"
+            ))
+        {
+            for group in &groups {
+                adjacency.push(group.neighbors.iter().fold(0u64, |a, &v| a | (1 << v)));
+                for a in 0..d {
+                    let mut row = [0u32; 64];
+                    for (&h, &mask) in group.neighbors.iter().zip(group.row(a)) {
+                        row[h] = mask as u32;
+                    }
+                    blocked.push(row);
+                }
+            }
+        }
         Some(Self {
+            blocked,
+            adjacency,
             d,
             vertex,
             groups,
@@ -207,6 +233,7 @@ struct Assignment<'a> {
     choice: Vec<usize>,
     deg: Vec<usize>,
     mask: Vec<u64>,
+    active: [u32; 64],
     slots: Vec<[u16; 64]>,
     conflicts: Vec<Edge>,
     cost: Vec<[Block; 2]>,
@@ -219,6 +246,7 @@ impl<'a> Assignment<'a> {
             choice: vec![NONE; n],
             deg: vec![0; n],
             mask: vec![0; n],
+            active: [0; 64],
             slots: vec![[0; 64]; n],
             conflicts: Vec::with_capacity(n * 2),
             cost: vec![[Block::default(); 2]; n],
@@ -237,6 +265,7 @@ impl<'a> Assignment<'a> {
             ties,
         }
     }
+    #[inline]
     fn assign(&mut self, g: usize, v: usize, cost: usize) {
         let group = &self.sys.groups[g];
         let old = self.choice[g];
@@ -273,34 +302,51 @@ impl<'a> Assignment<'a> {
         self.sys
             .layout
             .update(&mut self.cost, &group.neighbors, &group.rows, old, v);
-        if cost == 0 {
-            return;
+        if !self.sys.blocked.is_empty() {
+            self.active[g] = 1 << v;
+            if cost > 0 {
+                let active = blocking(
+                    &self.active,
+                    &self.sys.blocked[g * self.sys.d + v],
+                    self.sys.adjacency[g],
+                );
+                debug_assert_eq!(active.count_ones() as usize, cost);
+                for j in bits(active) {
+                    self.add_edge(g, j);
+                }
+            }
+        } else if cost > 0 {
+            let mut left = cost;
+            for (j, (&h, &mask)) in group.neighbors.iter().zip(group.row(v)).enumerate() {
+                if self.choice[h] != NONE && mask >> self.choice[h] & 1 != 0 {
+                    self.add_edge(g, j);
+                    left -= 1;
+                    if left == 0 {
+                        break;
+                    }
+                }
+            }
+            debug_assert_eq!(left, 0);
         }
-        let mut left = cost;
-        for (j, (&h, &mask)) in group.neighbors.iter().zip(group.row(v)).enumerate() {
-            if self.choice[h] == NONE || mask >> self.choice[h] & 1 == 0 {
-                continue;
-            }
-            let k = group.reverse[j];
-            if self.sys.indexed {
-                self.mask[g] |= 1 << j;
-                self.mask[h] |= 1 << k;
-                self.slots[g][j] = self.conflicts.len() as u16;
-                self.slots[h][k] = self.conflicts.len() as u16;
-            }
-            self.conflicts.push(Edge {
-                a: g,
-                b: h,
-                ja: j,
-                jb: k,
-            });
-            self.deg[h] += 1;
-            left -= 1;
-            if left == 0 {
-                break;
-            }
+    }
+    #[inline]
+    fn add_edge(&mut self, g: usize, j: usize) {
+        let group = &self.sys.groups[g];
+        let h = group.neighbors[j];
+        let k = group.reverse[j];
+        if self.sys.indexed {
+            self.mask[g] |= 1 << j;
+            self.mask[h] |= 1 << k;
+            self.slots[g][j] = self.conflicts.len() as u16;
+            self.slots[h][k] = self.conflicts.len() as u16;
         }
-        debug_assert_eq!(left, 0);
+        self.conflicts.push(Edge {
+            a: g,
+            b: h,
+            ja: j,
+            jb: k,
+        });
+        self.deg[h] += 1;
     }
     fn rescue(&mut self) -> bool {
         let e = self.conflicts[0];
@@ -310,6 +356,10 @@ impl<'a> Assignment<'a> {
                 if g != second.a && g != second.b {
                     continue;
                 }
+            }
+            // One further change can cancel at most one new conflict.
+            if self.evaluate(g).cost > 1 {
+                continue;
             }
             let group = &self.sys.groups[g];
             for a in 0..self.sys.d {
@@ -459,11 +509,6 @@ impl Groups {
         }
         let mut age = vec![0; count];
         let mut last = NONE;
-        let variant = std::env::var("VARIANT")
-            .unwrap_or_default()
-            .parse::<usize>()
-            .unwrap_or(0);
-        let mut attempts = 0;
         let mut low = s.conflicts.len() + 1;
         for step in 1usize.. {
             let len = s.conflicts.len();
@@ -495,16 +540,6 @@ impl Groups {
             if len <= 2 && s.rescue() {
                 continue;
             }
-            if len > 0
-                && ((variant == 1 && len == 1)
-                    || (variant == 2 && len <= 2 && step % 4 == 0)
-                    || (variant == 3 && len <= 4 && step % 8 == 0))
-            {
-                attempts += 1;
-                if s.repair(w, 5 + 5 * (attempts % 3)) {
-                    return true;
-                }
-            }
             let Edge { mut a, mut b, .. } = s.conflicts[w.rng.index(len)];
             if a == last || (b != last && age[b] < age[a]) {
                 std::mem::swap(&mut a, &mut b);
@@ -524,5 +559,63 @@ impl Groups {
             age[last] = step;
         }
         unreachable!()
+    }
+}
+
+#[inline]
+fn blocking(active: &[u32; 64], row: &[u32; 64], mask: u64) -> u64 {
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "bmi2"
+    ))]
+    // SAFETY: The eight loads per array cover exactly 64 initialized u32s.
+    unsafe {
+        use std::arch::x86_64::*;
+        let block = |i: usize| {
+            let x = _mm256_loadu_si256(row.as_ptr().add(i).cast());
+            let y = _mm256_loadu_si256(active.as_ptr().add(i).cast());
+            _mm256_movemask_ps(_mm256_castsi256_ps(_mm256_cmpeq_epi32(
+                _mm256_and_si256(x, y),
+                _mm256_setzero_si256(),
+            ))) as u64
+        };
+        let mut b = 0;
+        for i in 0..8 {
+            b |= block(8 * i) << (8 * i);
+        }
+        // Compact the group bits in sorted neighbor order.
+        _pext_u64(!b, mask)
+    }
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "bmi2"
+    )))]
+    {
+        bits(mask)
+            .enumerate()
+            .fold(0, |a, (j, k)| a | (((row[k] & active[k] != 0) as u64) << j))
+    }
+}
+
+#[test]
+fn compressed_conflicts_match_neighbor_order() {
+    let mut rng = crate::Rng::new(12);
+    for _ in 0..512 {
+        let active = std::array::from_fn(|_| 1u32 << rng.index(32));
+        let row = std::array::from_fn(|_| rng.next() as u32);
+        let mask = rng.next();
+        let mut expected = 0u64;
+        let mut j = 0;
+        for h in 0..64 {
+            if mask & (1 << h) != 0 {
+                if row[h] & active[h] != 0 {
+                    expected |= 1 << j
+                }
+                j += 1;
+            }
+        }
+        assert_eq!(blocking(&active, &row, mask), expected)
     }
 }
