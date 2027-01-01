@@ -502,6 +502,9 @@ static std::vector<int> overlap_rank(const Graph& graph, Clock::time_point cutof
 
 #ifdef SEEDNET
 #include "../bench/seednet/seednet.hpp"
+#ifdef REPAIR_NET
+#include "../bench/seednet/policy/features.hpp"
+#endif
 #endif
 
 #if defined(__AVX2__)
@@ -981,9 +984,19 @@ public:
 #ifdef STALLED
         seednet::Plateau plateau;
 #endif
+#ifdef REPAIR_NET
+        FastRng challenger(rng_.s[0] ^ 0x2fb9b3d193d132abULL);
+#ifdef COLLECT_REPAIRS
+        policy::Sample sample;
+#endif
+#endif
         int last = -1;
         std::size_t low = conflicts.size() + 1;
         for (std::uint64_t step = 1; ; ++step) {
+#ifdef COLLECT_REPAIRS
+            sample.observe(conflicts.size());
+            if (step > 16384) return true;
+#endif
             if (conflicts.size() < low ||
                 (conflicts.size() <= 2 && best_.size() < static_cast<std::size_t>(count - 1)) ||
                 ((step & 4095u) == 0 && conflicts.size() <= low + 4)) {
@@ -992,7 +1005,11 @@ public:
 #endif
                 extract();
 #ifdef STALLED
-                if (conflicts.size() < low || best_.size() > previous) plateau.progress(step);
+    #ifdef COLLECT_REPAIRS
+            sample.observe(conflicts.size());
+            if (step > 16384) return true;
+#endif
+            if (conflicts.size() < low || best_.size() > previous) plateau.progress(step);
 #endif
                 low = std::min(low, conflicts.size());
             }
@@ -1083,9 +1100,30 @@ public:
             int pick = pick_nth_bit(mv.ties, rng_.index(popcount(mv.ties)));
 #if defined(STALLED)
             if (!scores.empty() && plateau.consult(step, mv.delta, mv.ties)) {
+#ifdef REPAIR_NET
+#ifdef COLLECT_REPAIRS
+                if (!sample.left) {
+#endif
+                auto describe = [&](int value) {
+                    return policy::features(mv.group, value, step, conflicts.size(), groups,
+                                            choice, cdeg, age, scores, evaluate);
+                };
+                const auto alternatives = mv.ties & ~(std::uint64_t{1} << pick);
+                const int alt = pick_nth_bit(alternatives, challenger.index(popcount(alternatives)));
+#ifdef COLLECT_REPAIRS
+                sample = {policy::Sample::horizon, describe(pick), describe(alt),
+                          int(conflicts.size()), 0, int(conflicts.size())};
+                }
+#else
+                const int preferred = policy::value(describe(alt)) > policy::value(describe(pick)) ? alt : pick;
+#endif
+#else
                 const int preferred = seednet::choose(mv.ties, scores.data() + mv.group * d, pick);
+#endif
+#ifndef COLLECT_REPAIRS
                 plateau.changed += preferred != pick;
                 pick = preferred;
+#endif
             }
 #elif defined(REPAIR_PERIOD)
             static_assert(REPAIR_PERIOD > 0);
