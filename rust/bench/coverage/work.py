@@ -45,9 +45,7 @@ def build(src, path):
     replace(
         p,
         marker,
-        "let started=Instant::now();"
-        + marker
-        + f"if step>{LIMIT} {{ {log} return true; }}",
+        "let started=Instant::now();" + marker + f"if step>{LIMIT} {{ {log} return true; }}",
     )
     marker = "if w.best.len() == count {"
     replace(p, marker, marker + log)

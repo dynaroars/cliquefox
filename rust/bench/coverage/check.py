@@ -61,12 +61,8 @@ def export_witnesses(path, rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workers", type=int, choices=[1, 16])
-    parser.add_argument(
-        "binary", nargs="?", type=Path, help="Omit to verify an existing archive"
-    )
-    parser.add_argument(
-        "--original", action="store_true", help="Use the original five serial seeds"
-    )
+    parser.add_argument("binary", nargs="?", type=Path, help="Omit to verify an existing archive")
+    parser.add_argument("--original", action="store_true", help="Use the original five serial seeds")
     parser.add_argument(
         "--witnesses",
         type=Path,
@@ -88,9 +84,7 @@ def main():
         run.RAW.mkdir(parents=True, exist_ok=True)
         with ThreadPoolExecutor(len(run.CPUS)) as pool:
             list(pool.map(lambda jobs: run.lane(jobs, bins), run.schedule(*suite)))
-        rows = [
-            json.loads(path.read_text())[0] for path in sorted(run.RAW.glob("*.json"))
-        ]
+        rows = [row for path in sorted(run.RAW.glob("*.json")) for row in json.loads(path.read_text())]
     else:
         with gzip.open(report.ARCHIVE, "rt") as f:
             rows = [json.loads(line) for line in f]
@@ -133,12 +127,7 @@ def main():
     print(
         "Capped mean ms",
         round(
-            1000
-            * mean(
-                t if t is not None else 1
-                for values in per_graph.values()
-                for _, t in values
-            ),
+            1000 * mean(t if t is not None else 1 for values in per_graph.values() for _, t in values),
             3,
         ),
     )

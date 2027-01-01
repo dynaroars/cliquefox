@@ -5,6 +5,8 @@ It uses the Rust standard library and reads DIMACS graphs.
 The solver prints a clique with one-based vertex numbers as JSON.
 A clique gives a lower bound on the maximum size.
 
+[One-second coverage on Taco](bench/coverage/) compares one worker with 16 workers and reports the effect of the grouped search optimization.
+
 ## Run it
 
 From this directory, build for the local CPU and run with a one-second budget, seed 42 and four workers.
@@ -34,7 +36,7 @@ python3 bench/small.py
 python3 bench/replay.py
 ```
 
-Each build runs seven Rust tests and the [19 CLI tests](../cliquefox/test_cliquefox.py) shared with C++.
+Each build runs eight Rust tests and the [19 CLI tests](../cliquefox/test_cliquefox.py) shared with C++.
 [Enumeration](bench/small.py) checks every labeled graph on five vertices and all 512 ways to remove edges between two disjoint triples in a complete graph on 12 vertices.
 The six remaining vertices are universal, so we can check the optimum by enumerating subsets of the first six vertices.
 This second family exercises matching on the complement.
@@ -50,7 +52,9 @@ The order of equal scores matters because it changes which vertex a random choic
 The port follows the tie order observed with GCC on this suite.
 Parallel workers and time limits can change the search path.
 
-## Results on Taco
+## Original port results on Taco
+
+These measurements cover the original port through `13021b5`.
 
 We count a hit when a trace first reaches the target in [results.csv](../docs/results.csv) within the time limit.
 The 121 targets include 73 proven optima, 40 author-reported optima and eight lower bounds.
