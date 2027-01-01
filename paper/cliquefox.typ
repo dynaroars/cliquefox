@@ -93,7 +93,8 @@ Finding a largest clique in a graph is a classic hard problem whose benchmarks v
 Because partitioned constraint graphs, triangle-structured graphs, planted-clique graphs, and dense graphs without those patterns stress different search neighborhoods, one local-search strategy rarely works evenly everywhere.
 We present #fox, a structure-aware heuristic solver that profiles each graph, detects tractable patterns directly from its edges, and dispatches a matching search or exact procedure while checking solution validity across fallbacks.
 
-Across 121 benchmark graphs at one second with one worker, #fox matches 104 targets by median versus 79 for #numvc, 53 for #fastw, and 21 for #amc.
+// Across 121 benchmark graphs at one second with one worker, #fox matches 104 targets by median versus 79 for #numvc, 53 for #fastw, and 21 for #amc.
+Across 121 benchmark graphs at one second with one worker, #fox matches 104 targets by median versus 79 for #numvc and 53 for #fastw.
 Single-change ablations show which choices actually help: on `frb100-40`, e.g., disabling partition detection lowers the one-second median from 95 to 89.
 On 14 hard partitioned graphs missed at one second, extending the budget from one to ten seconds lifts #fox from 50 to 215 target hits out of 420 trials, outpacing all compared baselines.
 ]
@@ -443,7 +444,9 @@ We organize our evidence into three separate archived datasets so saved baseline
 ]
 
 #paragraph[Baselines and shared-host disclosure][
-In the 121-graph suite, we compare #fox against three saved open-source heuristics: #numvc~@numvc (dynamic weighted minimum vertex cover local search on $overline(G)$), #fastw 2.0~@fast (a maximum-weight clique heuristic targeting massive sparse graphs, run with unit weights and sampling parameters 4 and 64), and #amc~@amc (ant colony optimization, checkpointed at 1.0~s in the main suite and also run natively for 25 stages on six `brock` graphs).
+// In the 121-graph suite, we compare #fox against three saved open-source heuristics: #numvc~@numvc (dynamic weighted minimum vertex cover local search on $overline(G)$), #fastw 2.0~@fast (a maximum-weight clique heuristic targeting massive sparse graphs, run with unit weights and sampling parameters 4 and 64), and #amc~@amc (ant colony optimization, checkpointed at 1.0~s in the main suite and also run natively for 25 stages on six `brock` graphs).
+In the 121-graph suite, we compare #fox against three saved open-source heuristics: #numvc~@numvc (dynamic weighted minimum vertex cover local search on $overline(G)$), #fastw 2.0~@fast (a maximum-weight clique heuristic targeting massive sparse graphs, run with unit weights and sampling parameters 4 and 64), and #amc~@asmc @amc, a historical ant-based optimization (ABO) baseline extending the sequential distributed-ants algorithm ASMC~@asmc (explicitly distinguished from ant colony optimization in~@amc).
+In our harness (`bench/compare.py`), #amc is compiled without `-fopenmp` and executed on a single CPU with a 1.0~s checkpoint (with 30 uninstrumented 25-stage `native` runs on six `brock` graphs kept separate); this setup therefore evaluates #amc as a historical single-worker baseline and is not a test of parallel scaling or modern ant-based methods.
 In the 17-graph follow-up (`paper/data/compare.csv`), we compare #fox against LibMVC-#numvc~@libmvc (commit `cbcbd53c434b0de096f26b9e91812439ae35f304`, June 14, 2022, patched from `try_step = 100000` to `100` so time checks fire frequently, retaining only improvements observed before the deadline) on all 17 graphs; on the 14 `frb` graphs we additionally run Rosin's original ULSA executable~@rosin and `plus`, our own reimplementation of the additional repair operators described in `arXiv:2609.02804`~@frb (we have not tested the authors' ULSA+ binary).
 Note an important structural asymmetry: Rosin's ULSA and `plus` receive the explicit CSP domain partition as input and return only complete conflict-free assignments (a blank median means some trials returned no witness), whereas #fox infers groups directly from DIMACS edges and can return partial cliques.
 Every solver is charged file reading inside the requested budget, while graph normalization and complement precomputation occur in advance for complement-side solvers.
@@ -626,8 +629,10 @@ In both cases, #numvc achieves higher one-second medians in the saved logs.
 
 Two competitor-specific points also contextualize @tab:aggregate and @tab:families.
 First, #fastw 2.0 targets massive sparse networks with millions of vertices~@fast, so dense DIMACS and BHOSLIB graphs with unit weights lie outside its primary domain.
-Second, #amc's 1.0~s checkpoint interrupts its multi-stage ant schedule on larger instances.
-To check whether truncation alone explains #amc's gap on `brock`, we examine the 30 `native` uninstrumented 25-stage #amc runs in `docs/trials.csv` (five seeds each on six `brock` graphs): #amc reaches medians 19, 10, 23, 23, 18, and 18 on `brock200_1`, `brock200_2`, `brock400_1`, `brock400_2`, `brock800_1`, and `brock800_2` (taking up to 5.08~s), whereas #fox finds the proven optima 21, 12, 27, 29, 23, and 24 within 1.0~s on every seed.
+// Second, #amc's 1.0~s checkpoint interrupts its multi-stage ant schedule on larger instances.
+// To check whether truncation alone explains #amc's gap on `brock`, we examine the 30 `native` uninstrumented 25-stage #amc runs in `docs/trials.csv` (five seeds each on six `brock` graphs): #amc reaches medians 19, 10, 23, 23, 18, and 18 on `brock200_1`, `brock200_2`, `brock400_1`, `brock400_2`, `brock800_1`, and `brock800_2` (taking up to 5.08~s), whereas #fox finds the proven optima 21, 12, 27, 29, 23, and 24 within 1.0~s on every seed.
+Second, #amc is included as a historical ABO baseline~@asmc @amc compiled without `-fopenmp` on one CPU (`bench/compare.py`), and the 1.0~s limit heavily truncates its 25-stage schedule: in `docs/trials.csv`, 312 of 605 timed #amc trials completed fewer than 25 stages, including 154 trials with `stages = 0` that reported only the initial greedy checkpoint.
+Separately, all 30 uninstrumented `native` #amc runs on six `brock` graphs (five seeds each) completed all 25 stages, reaching medians 19, 10, 23, 23, 18, and 18 on `brock200_1`, `brock200_2`, `brock400_1`, `brock400_2`, `brock800_1`, and `brock800_2` (taking up to 5.08~s) versus #fox's 21, 12, 27, 29, 23, and 24 within 1.0~s; neither timed nor native single-worker runs evaluate #amc's shared-memory parallelism or modern ant-based algorithms.
 ]
 
 == RQ2: Structural Ablations and Label Sensitivity <sec:ablate>
@@ -745,7 +750,8 @@ Extending the budget to 10.0~s sharpens both the strengths and the remaining cei
 We group related work along four technical axes—local search for MCP/MVC, CSP search on hidden-optimum benchmarks, exact solvers and reductions, and algorithm selection—and contrast each with #fox.
 
 #paragraph[Local search for MCP and MVC][
-Stochastic local search for MCP evolved through tabu search~@tabu, reactive local search~@reactive, Dynamic Local Search (DLS)~@dls, Phased Local Search (PLS)~@pls, multi-neighborhood swap heuristics~@grosso, Breakout Local Search~@bls, and ant-based or memetic methods~@ants @amc @mem (surveyed in~@wu @review).
+// Stochastic local search for MCP evolved through tabu search~@tabu, reactive local search~@reactive, Dynamic Local Search (DLS)~@dls, Phased Local Search (PLS)~@pls, multi-neighborhood swap heuristics~@grosso, Breakout Local Search~@bls, and ant-based or memetic methods~@ants @amc @mem (surveyed in~@wu @review).
+Stochastic local search for MCP evolved through tabu search~@tabu, reactive local search~@reactive, Dynamic Local Search (DLS)~@dls, Phased Local Search (PLS)~@pls, multi-neighborhood swap heuristics~@grosso, Breakout Local Search~@bls, ant colony optimization~@ants, distributed ant-based optimization (ASMC and parallel #amc)~@asmc @amc, and memetic methods~@mem (surveyed in~@wu @review).
 On the complement side, #numvc~@numvc introduced two-stage vertex exchange and dynamic edge weighting with forgetting for minimum vertex cover.
 Separately, configuration-checking and sampling heuristics such as #tl("LSCC")~@lscc and #fastw~@fast target the maximum weight clique problem, with #fastw emphasizing massive sparse graphs.
 In contrast to single-neighborhood solvers that apply one move operator uniformly, we integrate bit-parallel PLS (`bit_pls`) and AVX2 flat-CSR weighted repair (`repair_csr`) behind lightweight structural detectors that switch to specialized engines when structure is present.
