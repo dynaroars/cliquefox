@@ -7,6 +7,18 @@ With the original normalized graphs and their complements installed, run `python
 The [five-seed curves](../docs/convergence.svg), [improvement times](../docs/convergence.csv), and [final witnesses](../docs/traces.jsonl) come from separate ten-second runs.
 The plot shows the median of the five best sizes so far at each improvement time from one to ten seconds.
 
+## One-second comparison
+
+CliqueFox had a higher median than LibMVC-NuMVC on 15 of the 16 graphs with 30 scores from both solvers.
+Both had median 55 on keller6.
+LibMVC-NuMVC spent the full second initializing C4000.5 in all 30 trials, so we report no median there.
+On the other graphs its longest observed end-to-end run was 1.020 seconds rounded to the nearest millisecond.
+
+On the 14 selected FRB graphs, CliqueFox reached the target in 50 of 420 trials.
+Rosin’s ULSA did so in 33, our implementation of the additional repair operators in 24, and LibMVC-NuMVC in zero.
+These counts describe selected instances on a shared host.
+Seeds repeat across solvers and graphs, and instances within a family share structure.
+
 ## Design
 
 We selected the 17 graphs where revision `2d28777` missed the target by median in the [five-seed benchmark](../docs/results.csv).

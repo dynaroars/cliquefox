@@ -30,6 +30,9 @@ On 12 fresh seeds per graph, the median rose from 74 to 75 on C2000.9 and fell f
 <p>In five separate ten-second runs with one worker, CliqueFox found a clique of size 59 on keller6 every time.
 The median was 77 on C2000.9 and 97 on frb100-40.</p>
 <p><a href="convergence.svg">Convergence from 1 to 10 seconds</a> · <a href="convergence.csv">Improvement times</a> · <a href="traces.jsonl">Final cliques</a></p>
+<p>We repeated the 17 graphs where CliqueFox missed the target by median, using 30 new seeds and one second per run.
+CliqueFox had a higher median than LibMVC-NuMVC on 15 graphs and tied on keller6.
+LibMVC-NuMVC used the full second initializing C4000.5 on every seed, so we have no score for it there.</p>
 <p><a href="https://github.com/dynaroars/cliquefox/blob/master/bench/FRONTIER.md">Follow-up experiments</a> · <a href="frontier.csv">30-seed results</a> · <a href="frontier.jsonl">Trial records and cliques</a></p>
 <p>Earlier builds · <a href="selection.csv">Solver selection</a> · <a href="repeat.csv">Repeat trials</a> · <a href="workers.csv">Worker overlap</a></p>
 <p><a href="https://github.com/dynaroars/cliquefox/tree/master/bench">Experiments and reproduction instructions</a> · <a href="https://github.com/dynaroars/cliquefox/tree/master/survey">Maximum clique survey</a> · <a href="https://npbench.roars.dev/">NPBench</a></p>
