@@ -1,0 +1,5 @@
+solver,runs,hits,wins,ties,losses,gain,median_seconds
+baseline,192,134,0,192,0,0,0.24656699999999998
+plateau,192,128,18,150,24,-4,0.226792
+pair,192,125,12,154,26,-17,0.2169195
+repairnet,192,122,17,145,30,-19,0.235394
