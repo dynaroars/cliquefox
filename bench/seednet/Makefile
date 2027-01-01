@@ -5,15 +5,15 @@ src = ../../cliquefox
 all: baseline guided probe control
 baseline:
 	mkdir -p reference
-	git show 6bdc4d8:cliquefox/cliquefox.cpp > reference/cliquefox.cpp
-	git show 6bdc4d8:cliquefox/parallel.hpp > reference/parallel.hpp
+	git show e233438:cliquefox/cliquefox.cpp > reference/cliquefox.cpp
+	git show e233438:cliquefox/parallel.hpp > reference/parallel.hpp
 	$(CXX) $(CXXFLAGS) -pthread reference/cliquefox.cpp -o reference/cliquefox
 weights.hpp: export.py seed-1600.pt train.py
 	$(PYTHON) export.py > weights.tmp && mv weights.tmp $@
-guided probe repair1 repair16: CXXFLAGS += -DSEEDNET
+guided probe repair1 repair16 plateau degree: CXXFLAGS += -DSEEDNET
 probe control: CXXFLAGS += -DSEED_PROBE
-guided probe repair1 repair16: weights.hpp seednet.hpp
-guided probe control repair1 repair16: $(src)/cliquefox.cpp $(src)/parallel.hpp Makefile
+guided probe repair1 repair16 plateau degree: weights.hpp seednet.hpp
+guided probe control repair1 repair16 plateau degree: $(src)/cliquefox.cpp $(src)/parallel.hpp Makefile
 	$(CXX) $(CXXFLAGS) -pthread $(src)/cliquefox.cpp -o $@
 
 
@@ -21,3 +21,8 @@ guided probe control repair1 repair16: $(src)/cliquefox.cpp $(src)/parallel.hpp 
 repair: baseline repair1 repair16
 repair1: CXXFLAGS += -DREPAIR_PERIOD=1
 repair16: CXXFLAGS += -DREPAIR_PERIOD=16
+
+.PHONY: local
+local: baseline repair16 plateau degree
+plateau degree: CXXFLAGS += -DSTALLED
+degree: CXXFLAGS += -DDEGREE_CONTROL

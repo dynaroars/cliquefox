@@ -46,13 +46,19 @@ def lane(cpu, names, root, bins, starts):
                                           capture_output=True, timeout=10, check=True, text=True)
                     elapsed = monotonic() - start
                     result = json.loads(proc.stdout)
-                    timing = re.search(r'seednet_us=(\d+) guided=1', proc.stderr)
+                    timing = re.search(r'scoring_us=(\d+) guided=1', proc.stderr)
                     if 'plan=grouped ' not in proc.stderr or bool(timing) != (solver != 'baseline'):
                         raise ValueError((name, proc.stderr))
                     row = dict(graph=name, phase=phase, seed=seed, cpu=cpu, solver=solver,
                                elapsed=round(elapsed, 6), inference_us=int(timing[1]) if timing else 0,
                                value=result['value'], target=GRAPHS[name]['target'],
                                vertices=json.dumps(result['vertices']), sha256=HASH[name], binary=hashes[solver])
+                    if 'plateau' in bins:
+                        stats = re.search(r'consultations=(\d+) changed=(\d+)', proc.stderr)
+                        if bool(stats) != (solver in ('plateau', 'degree')):
+                            raise ValueError(proc.stderr)
+                        row.update(consultations=int(stats[1]) if stats else '',
+                                   changed=int(stats[2]) if stats else '')
                     check(row, edges)
                     rows.append(row)
             with (root/f'{name}-{phase}.csv').open('x') as f:

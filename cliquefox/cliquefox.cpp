@@ -845,12 +845,19 @@ public:
 #ifdef SEEDNET
         // Keep other workers independent and retain their random starts.
         const auto start = Clock::now();
-        auto scores = worker == 0 && start < deadline_ ? seednet::predict(groups, deadline_)
-                                                       : std::vector<float>{};
+        std::vector<float> scores;
+        if (worker == 0 && start < deadline_) {
+#ifdef DEGREE_CONTROL
+            scores.reserve(groups.vertex.size());
+            for (int v : groups.vertex) scores.push_back(graph_.degree[v]);
+#else
+            scores = seednet::predict(groups, deadline_);
+#endif
+        }
         if (Clock::now() >= deadline_) scores.clear();
         if (!worker) {
             const auto us = std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - start);
-            std::cerr << "seednet_us=" << us.count() << " guided=" << !scores.empty() << '\n';
+            std::cerr << "scoring_us=" << us.count() << " guided=" << !scores.empty() << '\n';
         }
 #endif
         std::vector<int> order(count);
@@ -859,7 +866,7 @@ public:
         for (int g : order) {
             Move mv = evaluate(g);
             int pick = pick_nth_bit(mv.ties, rng_.index(popcount(mv.ties)));
-#if defined(SEEDNET) && !defined(REPAIR_PERIOD)
+#if defined(SEEDNET) && !defined(REPAIR_PERIOD) && !defined(STALLED)
             if (!scores.empty()) pick = seednet::choose(mv.ties, scores.data() + g * d, pick);
 #endif
             assign_fast(g, pick, mv.min_cost);
@@ -971,14 +978,23 @@ public:
             }
         };
 
+#ifdef STALLED
+        seednet::Plateau plateau;
+#endif
         int last = -1;
         std::size_t low = conflicts.size() + 1;
         for (std::uint64_t step = 1; ; ++step) {
             if (conflicts.size() < low ||
                 (conflicts.size() <= 2 && best_.size() < static_cast<std::size_t>(count - 1)) ||
                 ((step & 4095u) == 0 && conflicts.size() <= low + 4)) {
-                low = std::min(low, conflicts.size());
+#ifdef STALLED
+                const auto previous = best_.size();
+#endif
                 extract();
+#ifdef STALLED
+                if (conflicts.size() < low || best_.size() > previous) plateau.progress(step);
+#endif
+                low = std::min(low, conflicts.size());
             }
             if (best_.size() == static_cast<std::size_t>(count)) {
                 if (shared_) shared_->mark_solved();
@@ -1065,7 +1081,13 @@ public:
                     mv = other;
             }
             int pick = pick_nth_bit(mv.ties, rng_.index(popcount(mv.ties)));
-#ifdef REPAIR_PERIOD
+#if defined(STALLED)
+            if (!scores.empty() && plateau.consult(step, mv.delta, mv.ties)) {
+                const int preferred = seednet::choose(mv.ties, scores.data() + mv.group * d, pick);
+                plateau.changed += preferred != pick;
+                pick = preferred;
+            }
+#elif defined(REPAIR_PERIOD)
             static_assert(REPAIR_PERIOD > 0);
             // Preserve the original random draw and never override a unique move.
             if (step % REPAIR_PERIOD == 0 && (mv.ties & (mv.ties - 1)) && !scores.empty())

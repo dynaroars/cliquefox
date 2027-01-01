@@ -68,6 +68,28 @@ std::vector<float> predict(const Groups& groups, Clock::time_point deadline) {
     return scores;
 }
 
+#ifdef STALLED
+struct Plateau {
+    std::uint64_t last_progress = 0, eligible = 0, consultations = 0, changed = 0;
+
+    void progress(std::uint64_t step) {
+        last_progress = step;
+        eligible = 0;
+    }
+
+    bool consult(std::uint64_t step, int delta, std::uint64_t ties) {
+        if (step - last_progress < 512 || delta != 0 || !(ties & (ties - 1))) return false;
+        if (++eligible % 8) return false;
+        ++consultations;
+        return true;
+    }
+
+    ~Plateau() {
+        std::cerr << "consultations=" << consultations << " changed=" << changed << '\n';
+    }
+};
+#endif
+
 int choose(std::uint64_t ties, const float* scores, int pick) {
     for (; ties; ties &= ties - 1) {
         int alt = countr_zero(ties);
