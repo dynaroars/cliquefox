@@ -43,3 +43,10 @@ repairnet pair: $(src)/cliquefox.cpp $(src)/parallel.hpp seednet.hpp weights.hpp
 	$(CXX) $(CXXFLAGS) -pthread $(src)/cliquefox.cpp -o $@
 policy/model.hpp: policy/export.py policy/repair.pt
 	cd policy && $(PYTHON) export.py > model.tmp && mv model.tmp model.hpp
+
+.PHONY: test-policy
+test-policy: policy/test_model
+	./policy/test_model < policy/parity.csv
+
+policy/test_model: policy/test_model.cpp $(src)/cliquefox.cpp $(src)/parallel.hpp seednet.hpp weights.hpp policy/features.hpp policy/model.hpp
+	$(CXX) $(CXXFLAGS) -pthread $< -o $@

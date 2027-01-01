@@ -993,10 +993,6 @@ public:
         int last = -1;
         std::size_t low = conflicts.size() + 1;
         for (std::uint64_t step = 1; ; ++step) {
-#ifdef COLLECT_REPAIRS
-            sample.observe(conflicts.size());
-            if (step > 16384) return true;
-#endif
             if (conflicts.size() < low ||
                 (conflicts.size() <= 2 && best_.size() < static_cast<std::size_t>(count - 1)) ||
                 ((step & 4095u) == 0 && conflicts.size() <= low + 4)) {
@@ -1005,14 +1001,15 @@ public:
 #endif
                 extract();
 #ifdef STALLED
-    #ifdef COLLECT_REPAIRS
-            sample.observe(conflicts.size());
-            if (step > 16384) return true;
-#endif
-            if (conflicts.size() < low || best_.size() > previous) plateau.progress(step);
+                if (conflicts.size() < low || best_.size() > previous) plateau.progress(step);
 #endif
                 low = std::min(low, conflicts.size());
             }
+#ifdef COLLECT_REPAIRS
+            // Observe once per completed iteration, including a solution found by extract().
+            sample.observe(step, best_.size() == static_cast<std::size_t>(count) ? 0 : conflicts.size());
+            if (step > 16384) return true;
+#endif
             if (best_.size() == static_cast<std::size_t>(count)) {
                 if (shared_) shared_->mark_solved();
                 return true;
@@ -1112,7 +1109,7 @@ public:
                 const int alt = pick_nth_bit(alternatives, challenger.index(popcount(alternatives)));
 #ifdef COLLECT_REPAIRS
                 sample = {policy::Sample::horizon, describe(pick), describe(alt),
-                          int(conflicts.size()), 0, int(conflicts.size())};
+                          int(conflicts.size()), 0, int(conflicts.size()), step};
                 }
 #elif defined(PAIR_CONTROL)
                 const float* group = scores.data() + mv.group * d;

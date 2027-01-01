@@ -41,8 +41,12 @@ struct Sample {
     Features chosen{}, other{};
     int start = 0, sum = 0, best = 0;
 
-    void observe(int cost) {
+    std::uint64_t started = 0;
+
+    void observe(std::uint64_t step, int cost) {
         if (!left) return;
+        if (step - started != horizon - left + 1)
+            throw std::logic_error("missing or repeated repair observation");
         sum += cost;
         best = std::min(best, cost);
         if (--left && cost) return;
