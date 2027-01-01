@@ -1,6 +1,7 @@
 //! A valid clique uses at most one vertex from each independent group.
 //! All local values are translated back through vertex before publication.
 mod cost;
+mod lns;
 use crate::{
     Graph, Worker,
     graph::{bits, intersection},
@@ -458,6 +459,11 @@ impl Groups {
         }
         let mut age = vec![0; count];
         let mut last = NONE;
+        let variant = std::env::var("VARIANT")
+            .unwrap_or_default()
+            .parse::<usize>()
+            .unwrap_or(0);
+        let mut attempts = 0;
         let mut low = s.conflicts.len() + 1;
         for step in 1usize.. {
             let len = s.conflicts.len();
@@ -488,6 +494,16 @@ impl Groups {
             }
             if len <= 2 && s.rescue() {
                 continue;
+            }
+            if len > 0
+                && ((variant == 1 && len == 1)
+                    || (variant == 2 && len <= 2 && step % 4 == 0)
+                    || (variant == 3 && len <= 4 && step % 8 == 0))
+            {
+                attempts += 1;
+                if s.repair(w, 5 + 5 * (attempts % 3)) {
+                    return true;
+                }
             }
             let Edge { mut a, mut b, .. } = s.conflicts[w.rng.index(len)];
             if a == last || (b != last && age[b] < age[a]) {
