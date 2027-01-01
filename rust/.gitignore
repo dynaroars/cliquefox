@@ -2,3 +2,4 @@
 /bench/raw/
 !/bench/timed.jsonl.gz
 !/bench/*/timed.jsonl.gz
+!/bench/coverage/*/timed.jsonl.gz
