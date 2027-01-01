@@ -12,3 +12,10 @@ offline: CXXFLAGS += -DPOLICY=4
 offline: actions.hpp
 actions.hpp: training.csv
 	awk -F, 'NR>1 {print $$6 ","}' $< >$@
+
+.PHONY: test
+test: test_policy
+	./test_policy
+
+test_policy: test_policy.cpp $(src)/cliquefox.cpp $(src)/parallel.hpp policy.hpp
+	$(CXX) $(CXXFLAGS) $< -o $@
