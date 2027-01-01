@@ -57,6 +57,16 @@ class CliqueFoxTests(unittest.TestCase):
                 self.assertEqual(size, len(vertices))
                 self.assertEqual(roles, [True])
 
+    def test_expired_budget(self):
+        # With no search time, complete the initial witness across word boundaries.
+        vertices = list(range(1, 130))
+        edges = set(combinations(vertices, 2))
+        self.assertEqual(self.solve(129, edges, 'auto', seconds=0)[0], len(vertices))
+        edges.remove((1, 129))
+        self.assertEqual(self.solve(129, edges, 'auto', threads=2, seconds=0)[0], 128)
+        self.assertEqual(self.solve(65, set(), 'auto', seconds=0)[0], 1)
+        self.assertEqual(self.solve(0, set(), 'auto', seconds=0)[0], 0)
+
     def test_partition(self):
         # Each of eight groups is independent. Consecutive groups forbid
         # choosing equal offsets, so any alternating assignment is feasible.

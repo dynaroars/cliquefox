@@ -516,6 +516,19 @@ public:
         if (graph_.n == 0) return;
         // Group search may already have published a feasible partial assignment.
         if (best_.empty()) {
+            // Parsing or group detection can consume the entire budget.
+            // Bound the fallback to one pass over at most 4096 adjacency rows.
+            if (use_repair && !fresh && graph_.n <= 4096 && Clock::now() >= deadline_) {
+                std::fill(available_.begin(), available_.end(), ~std::uint64_t{0});
+                for (int v : rank_) {
+                    if (!(available_[v >> 6] & (std::uint64_t{1} << (v & 63)))) continue;
+                    best_.push_back(v);
+                    const auto* row = graph_.neighbors(v);
+                    for (int w = 0; w < graph_.words; ++w) available_[w] &= row[w];
+                }
+                if (shared_) shared_->publish(static_cast<int>(best_.size()), best_);
+                return;
+            }
             best_.push_back(rank_[0]);
             if (shared_) shared_->publish(1, best_);
         }

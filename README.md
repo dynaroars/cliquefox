@@ -32,6 +32,9 @@ cliquefox/cliquefox graph.dimacs --time 10 --seed 42 --threads 4
 ```
 
 Use `cliquefox/cliquefox --help` for search options.
+The time limit includes reading the input and is approximate.
+If a repair worker reaches its deadline before starting search and has no clique yet, it makes one greedy pass in descending degree order on graphs of at most 4,096 vertices.
+This fallback can finish after the deadline.
 
 CliqueFox defaults to `--mode auto`.
 To detect a partition, CliqueFox first checks consecutive vertices for equal-sized independent groups, then tries to recover them from the edges if the vertex order has changed.
