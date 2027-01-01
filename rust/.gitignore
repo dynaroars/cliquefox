@@ -1,4 +1,4 @@
 /target/
 /bench/raw/
 !/bench/timed.jsonl.gz
-!/bench/initial/timed.jsonl.gz
+!/bench/*/timed.jsonl.gz
