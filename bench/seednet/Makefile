@@ -26,3 +26,10 @@ repair16: CXXFLAGS += -DREPAIR_PERIOD=16
 local: baseline repair16 plateau degree
 plateau degree: CXXFLAGS += -DSTALLED
 degree: CXXFLAGS += -DDEGREE_CONTROL
+
+.PHONY: test-plateau
+test-plateau: test_plateau
+	./test_plateau
+
+test_plateau: test_plateau.cpp $(src)/cliquefox.cpp $(src)/parallel.hpp seednet.hpp weights.hpp
+	$(CXX) $(CXXFLAGS) -pthread $< -o $@
