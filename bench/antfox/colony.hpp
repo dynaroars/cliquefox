@@ -9,7 +9,7 @@ struct Decision {
 };
 
 static_assert(sizeof(unsigned) == 4 && sizeof(bool) == 1);
-extern "C" Colony* ant_new(unsigned n, unsigned workers, unsigned mode);
+extern "C" Colony* ant_new(unsigned n, unsigned workers, unsigned mode, bool share);
 extern "C" unsigned ant_choose(const Colony*, const Decision*, const int*, std::size_t);
 extern "C" void ant_free(Colony*, bool);
 

@@ -2077,7 +2077,8 @@ int main(int argc, char** argv) {
             else stats.report("bit-pls");
         }
 #ifdef ANTFOX
-        const antfox::Owner colony(antfox::ant_new(n, opts.threads, antfox::variant()), {opts.trace});
+        const bool share = opts.mode == Mode::Cooperative || opts.mode == Mode::Adaptive;
+        const antfox::Owner colony(antfox::ant_new(n, opts.threads, antfox::variant(), share), {opts.trace});
 #endif
         auto result = portfolio(opts, [&](unsigned index, Exchange* shared) {
             CliqueSearch search(graph, deadline, opts.seed + index, shared);

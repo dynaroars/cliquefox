@@ -2,7 +2,7 @@ use super::*;
 
 fn colony(mode: u32, workers: u32) -> Box<Colony> {
     // The test owns the handle and drops it after the last borrowed decision.
-    unsafe { Box::from_raw(ant_new(16, workers, mode)) }
+    unsafe { Box::from_raw(ant_new(16, workers, mode, true)) }
 }
 
 fn probe(worker: u32, restart: bool) -> Decision {
@@ -107,4 +107,11 @@ fn all_workers_finish_before_free() {
     unsafe {
         ant_free(Box::into_raw(c), false);
     }
+}
+
+#[test]
+fn independent_workers_cannot_read_each_others_trails() {
+    let c = unsafe { Box::from_raw(ant_new(16, 4, 7, false)) };
+    c.decide(&probe(0, true), &[1, 2, 3, 4]);
+    assert_eq!(c.decide(&probe(2, true), &[]), 0);
 }

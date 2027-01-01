@@ -188,8 +188,8 @@ impl Colony {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ant_new(n: u32, workers: u32, mode: u32) -> *mut Colony {
-    let count = if mode < 4 { workers } else { 1 };
+pub extern "C" fn ant_new(n: u32, workers: u32, mode: u32, share: bool) -> *mut Colony {
+    let count = if mode < 4 || !share { workers } else { 1 };
     Box::into_raw(Box::new(Colony {
         mode,
         workers: workers as usize,
