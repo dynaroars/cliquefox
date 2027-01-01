@@ -913,7 +913,7 @@ public:
         for (int g : order) {
             Move mv = evaluate(g);
             int pick = pick_nth_bit(mv.ties, rng_.index(popcount(mv.ties)));
-#ifdef SEEDNET
+#if defined(SEEDNET) && !defined(REPAIR_PERIOD)
             if (!scores.empty()) pick = seednet::choose(mv.ties, scores.data() + g * d, pick);
 #endif
             assign_fast(g, pick, mv.min_cost);
@@ -1118,7 +1118,13 @@ public:
                 if (other.delta < mv.delta || (other.delta == mv.delta && rng_.index(x + y) < y))
                     mv = other;
             }
-            const int pick = pick_nth_bit(mv.ties, rng_.index(popcount(mv.ties)));
+            int pick = pick_nth_bit(mv.ties, rng_.index(popcount(mv.ties)));
+#ifdef REPAIR_PERIOD
+            static_assert(REPAIR_PERIOD > 0);
+            // Preserve the original random draw and never override a unique move.
+            if (step % REPAIR_PERIOD == 0 && (mv.ties & (mv.ties - 1)) && !scores.empty())
+                pick = seednet::choose(mv.ties, scores.data() + mv.group * d, pick);
+#endif
             assign_fast(mv.group, pick, mv.min_cost);
             last = mv.group;
             age[last] = step;

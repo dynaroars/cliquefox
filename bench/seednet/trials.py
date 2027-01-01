@@ -27,27 +27,27 @@ def check(r, edges):
         raise ValueError(r)
 
 
-def lane(cpu, names, root):
+def lane(cpu, names, root, bins, starts):
     os.sched_setaffinity(0, {cpu})
-    hashes = {key: digest(binary) for key, binary in BINS.items()}
+    hashes = {key: digest(binary) for key, binary in bins.items()}
     for name in names:
         path = graph_path(name)
         if digest(path) != HASH[name]:
             raise ValueError(name)
         edges = Edges(path)
-        for phase, first in FIRST.items():
+        for phase, first in starts.items():
             rows = []
             for seed in range(first, first + 10):
-                order = list(BINS)
+                order = list(bins)
                 random.Random(f'{name}/{seed}').shuffle(order)
                 for solver in order:
                     start = monotonic()
-                    proc = subprocess.run([BINS[solver], path, '1', str(seed), '--threads', '1'],
+                    proc = subprocess.run([bins[solver], path, '1', str(seed), '--threads', '1'],
                                           capture_output=True, timeout=10, check=True, text=True)
                     elapsed = monotonic() - start
                     result = json.loads(proc.stdout)
                     timing = re.search(r'seednet_us=(\d+) guided=1', proc.stderr)
-                    if 'plan=grouped ' not in proc.stderr or bool(timing) != (solver == 'guided'):
+                    if 'plan=grouped ' not in proc.stderr or bool(timing) != (solver != 'baseline'):
                         raise ValueError((name, proc.stderr))
                     row = dict(graph=name, phase=phase, seed=seed, cpu=cpu, solver=solver,
                                elapsed=round(elapsed, 6), inference_us=int(timing[1]) if timing else 0,
@@ -62,11 +62,14 @@ def lane(cpu, names, root):
             print(name, phase, flush=True)
 
 
-if __name__ == '__main__':
+def run(root, bins, starts):
     cpus = list(map(int, os.getenv('CPUS', '1,3,5,7,9,11,13').split(',')))
-    root = HERE/'raw'
-    root.mkdir()
+    root.mkdir(parents=True)
     with ProcessPoolExecutor(len(cpus)) as pool:
-        jobs = [pool.submit(lane, cpu, NAMES[i::len(cpus)], root) for i, cpu in enumerate(cpus)]
+        jobs = [pool.submit(lane, cpu, NAMES[i::len(cpus)], root, bins, starts) for i, cpu in enumerate(cpus)]
         for job in jobs:
             job.result()
+
+
+if __name__ == '__main__':
+    run(HERE/'raw', BINS, FIRST)

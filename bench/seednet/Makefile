@@ -10,8 +10,14 @@ baseline:
 	$(CXX) $(CXXFLAGS) -pthread reference/cliquefox.cpp -o reference/cliquefox
 weights.hpp: export.py seed-1600.pt train.py
 	$(PYTHON) export.py > weights.tmp && mv weights.tmp $@
-guided probe: CXXFLAGS += -DSEEDNET
+guided probe repair1 repair16: CXXFLAGS += -DSEEDNET
 probe control: CXXFLAGS += -DSEED_PROBE
-guided probe: weights.hpp seednet.hpp
-guided probe control: $(src)/cliquefox.cpp $(src)/parallel.hpp Makefile
+guided probe repair1 repair16: weights.hpp seednet.hpp
+guided probe control repair1 repair16: $(src)/cliquefox.cpp $(src)/parallel.hpp Makefile
 	$(CXX) $(CXXFLAGS) -pthread $(src)/cliquefox.cpp -o $@
+
+
+.PHONY: repair
+repair: baseline repair1 repair16
+repair1: CXXFLAGS += -DREPAIR_PERIOD=1
+repair16: CXXFLAGS += -DREPAIR_PERIOD=16
