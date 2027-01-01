@@ -1104,7 +1104,7 @@ public:
 #ifdef COLLECT_REPAIRS
                 if (!sample.left) {
 #endif
-                auto describe = [&](int value) {
+                [[maybe_unused]] auto describe = [&](int value) {
                     return policy::features(mv.group, value, step, conflicts.size(), groups,
                                             choice, cdeg, age, scores, evaluate);
                 };
@@ -1114,6 +1114,9 @@ public:
                 sample = {policy::Sample::horizon, describe(pick), describe(alt),
                           int(conflicts.size()), 0, int(conflicts.size())};
                 }
+#elif defined(PAIR_CONTROL)
+                const float* group = scores.data() + mv.group * d;
+                const int preferred = group[alt] > group[pick] ? alt : pick;
 #else
                 const int preferred = policy::value(describe(alt)) > policy::value(describe(pick)) ? alt : pick;
 #endif

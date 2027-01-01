@@ -56,3 +56,21 @@ struct Sample {
 };
 #endif
 } // namespace policy
+
+#if !defined(COLLECT_REPAIRS) && !defined(PAIR_CONTROL)
+namespace policy {
+#include "model.hpp"
+
+inline float value(const Features& x) {
+    std::array<float, 16> hidden;
+    std::copy_n(bias, 16, hidden.begin());
+    for (int k = 0; k < 12; ++k)
+        for (int j = 0; j < 16; ++j)
+            hidden[j] += x[k] * weights[k * 16 + j];
+    float result = intercept[0];
+    for (int j = 0; j < 16; ++j)
+        result += std::max(0.f, hidden[j]) * output[j];
+    return result;
+}
+} // namespace policy
+#endif

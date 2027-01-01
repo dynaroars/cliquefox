@@ -12,3 +12,10 @@
 /degree
 /local/raw/
 /test_plateau
+/repairnet
+/pair
+/policy/model.hpp
+/policy/model.tmp
+/policy/collect
+/policy/samples/
+/policy/raw/

@@ -55,7 +55,7 @@ def lane(cpu, names, root, bins, starts):
                                vertices=json.dumps(result['vertices']), sha256=HASH[name], binary=hashes[solver])
                     if 'plateau' in bins:
                         stats = re.search(r'consultations=(\d+) changed=(\d+)', proc.stderr)
-                        if bool(stats) != (solver in ('plateau', 'degree')):
+                        if bool(stats) != (solver in ('plateau', 'degree', 'repairnet', 'pair')):
                             raise ValueError(proc.stderr)
                         row.update(consultations=int(stats[1]) if stats else '',
                                    changed=int(stats[2]) if stats else '')

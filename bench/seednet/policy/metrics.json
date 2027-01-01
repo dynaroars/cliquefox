@@ -1,0 +1,13 @@
+{
+  "train_samples": 467691,
+  "heldout_samples": 69660,
+  "train_graphs": 3584,
+  "heldout_graphs": 512,
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "torch_version": "2.11.0+cu128",
+  "random": 1.0623739957809448,
+  "seednet_pair": 1.060340404510498,
+  "repair_pair": 1.1474133729934692,
+  "mse": 3.0581767559051514,
+  "constant_mse": 3.4369254112243652
+}

@@ -33,3 +33,13 @@ test-plateau: test_plateau
 
 test_plateau: test_plateau.cpp $(src)/cliquefox.cpp $(src)/parallel.hpp seednet.hpp weights.hpp
 	$(CXX) $(CXXFLAGS) -pthread $< -o $@
+
+.PHONY: evaluate-repairs
+evaluate-repairs: baseline plateau repairnet pair
+repairnet pair: CXXFLAGS += -DSEEDNET -DSTALLED -DREPAIR_NET
+pair: CXXFLAGS += -DPAIR_CONTROL
+repairnet: policy/model.hpp
+repairnet pair: $(src)/cliquefox.cpp $(src)/parallel.hpp seednet.hpp weights.hpp policy/features.hpp
+	$(CXX) $(CXXFLAGS) -pthread $(src)/cliquefox.cpp -o $@
+policy/model.hpp: policy/export.py policy/repair.pt
+	cd policy && $(PYTHON) export.py > model.tmp && mv model.tmp model.hpp
