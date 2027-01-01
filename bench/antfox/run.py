@@ -66,6 +66,12 @@ def schedule(batch):
         for i in range(4):
             for cpus in (FAST[2*i:2*i+2], [SMALL[i]]):
                 yield 'C2000.5', 708401+i, 10, cpus, range(8)
+    elif batch == 'four':
+        # Four simultaneous roles on a disjoint set of cores after the short batch.
+        for graph in ['C4000.5', 'brock800_3', 'brock800_4']:
+            for seed in range(708701, 708705):
+                yield graph, seed, 1, SMALL[4:], range(8)
+        yield 'C4000.5', 708705, 10, SMALL[4:], range(8)
     elif batch in ('short', 'repeat'):
         first = 708501 if batch == 'short' else 708601
         for i, graph in enumerate(SHORT):
@@ -89,17 +95,11 @@ def lane(blocks):
 if __name__ == '__main__':
     RAW.mkdir(exist_ok=True)
     jobs = list(schedule(sys.argv[1]))
-    for threads in (1, 2):
+    # Only the short batch reuses the same cores across thread counts.
+    for widths in ([(1,), (2,)] if sys.argv[1] == 'short' else [(1, 2, 4)]):
         groups = {}
         for args in jobs:
-            if len(args[3]) == threads:
+            if len(args[3]) in widths:
                 groups.setdefault(tuple(args[3]), []).append(args)
-        if sys.argv[1] == 'short':
-            with ThreadPoolExecutor() as pool:
-                list(pool.map(lane, groups.values()))
-        else:
-            if threads == 1:
-                single = groups
-            else:
-                with ThreadPoolExecutor() as pool:
-                    list(pool.map(lane, [*single.values(), *groups.values()]))
+        with ThreadPoolExecutor() as pool:
+            list(pool.map(lane, groups.values()))

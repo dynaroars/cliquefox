@@ -15,3 +15,10 @@ $(lib): src/lib.rs Cargo.toml Cargo.lock
 
 antfox: $(src)/cliquefox.cpp $(src)/parallel.hpp colony.hpp $(lib) Makefile
 	$(CXX) $(CXXFLAGS) -pthread -DANTFOX $< $(lib) -ldl -o $@
+
+test: antfox
+	cargo test --offline --locked
+	mkdir -p target/check
+	cp $(src)/test_cliquefox.py target/check/
+	cp antfox target/check/cliquefox
+	for v in 1 2 3 4 5 6 7; do ANTFOX=$$v python3 target/check/test_cliquefox.py || exit 1; done

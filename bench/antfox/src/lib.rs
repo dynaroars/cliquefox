@@ -237,3 +237,6 @@ pub unsafe extern "C" fn ant_free(ptr: *mut Colony, report: bool) {
         );
     }
 }
+
+#[cfg(test)]
+mod tests;
