@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <climits>
@@ -54,7 +55,7 @@ struct Options {
     double seconds = -1;
     std::uint64_t seed = 1;
     unsigned threads = 1;
-    Mode mode;
+    Mode mode = Mode::Auto;
     bool trace = false, diagnostics = false;
     Clock::time_point start;
 
@@ -68,9 +69,12 @@ inline Options parse_options(int argc, char** argv, Mode default_mode) {
     opts.path = argv[1];
     bool seeded = false, mode_set = false, threads_set = false;
     auto integer = [](const std::string& text) {
-        if (text.empty() || text.find_first_not_of("0123456789") != std::string::npos)
+        std::uint64_t number;
+        const auto end = text.data() + text.size();
+        const auto result = std::from_chars(text.data(), end, number);
+        if (result.ec != std::errc{} || result.ptr != end)
             throw std::invalid_argument("expected an unsigned integer");
-        return std::stoull(text);
+        return number;
     };
     for (int i = 2; i < argc; ++i) {
         std::string arg = argv[i];
@@ -90,8 +94,7 @@ inline Options parse_options(int argc, char** argv, Mode default_mode) {
         if ((arg == "--time" || !flag) && opts.seconds < 0) {
             std::size_t parsed;
             opts.seconds = std::stod(value, &parsed);
-            if (parsed != value.size() || !std::isfinite(opts.seconds) || opts.seconds < 0 ||
-                opts.seconds >= std::chrono::duration<double>(Clock::time_point::max() - Clock::now()).count())
+            if (parsed != value.size() || !std::isfinite(opts.seconds) || opts.seconds < 0)
                 throw std::invalid_argument("invalid time limit");
         } else if ((arg == "--seed" || !flag) && !seeded) {
             opts.seed = integer(value);
@@ -127,29 +130,25 @@ struct Solution {
 // The atomic objective is only a fast filter. The lock protects the full
 // solution, so a worker never sees a score paired with another witness.
 class Incumbent {
-    const bool minimize_;
     const Options& options_;
     std::mutex mutex_;
-    std::atomic<int> value_;
+    std::atomic<int> value_{-1};
     std::atomic<bool> solved_{false};
     std::vector<int> witness_;
 
 public:
     unsigned imports = 0;
 
-    Incumbent(bool minimize, const Options& options)
-        : minimize_(minimize), options_(options), value_(minimize ? INT_MAX : -1) {}
-
-    bool better(int a, int b) const { return minimize_ ? a < b : a > b; }
+    explicit Incumbent(const Options& options) : options_(options) {}
 
     void mark_solved() { solved_.store(true, std::memory_order_release); }
     bool is_solved() const { return solved_.load(std::memory_order_acquire); }
     bool reached(int bound) const { return value_.load(std::memory_order_relaxed) == bound; }
 
     void publish(int value, const std::vector<int>& witness) {
-        if (!better(value, value_.load(std::memory_order_relaxed))) return;
+        if (value <= value_.load(std::memory_order_relaxed)) return;
         std::lock_guard<std::mutex> lock(mutex_);
-        if (better(value, value_.load())) {
+        if (value > value_.load()) {
             witness_ = witness;
             value_.store(value);
             if (options_.trace) {
@@ -159,7 +158,7 @@ public:
                      << ",\"value\":" << value << ",\"witness\":[";
                 for (size_t i = 0; i < witness.size(); ++i) {
                     if (i) line << ',';
-                    line << witness[i] + (minimize_ ? 0 : 1);
+                    line << witness[i] + 1;
                 }
                 std::cerr << line.str() << "]}\n";
             }
@@ -167,7 +166,7 @@ public:
     }
 
     bool adopt(int local, std::vector<int>& witness) {
-        if (!better(value_.load(std::memory_order_relaxed), local)) return false;
+        if (value_.load(std::memory_order_relaxed) <= local) return false;
         std::lock_guard<std::mutex> lock(mutex_);
         witness = witness_;
         ++imports;
@@ -279,8 +278,8 @@ public:
 };
 
 template<class Search>
-Solution portfolio(const Options& opts, bool minimize, Search search) {
-    Incumbent best(minimize, opts);
+Solution portfolio(const Options& opts, Search search) {
+    Incumbent best(opts);
     std::vector<WorkerLog> logs(opts.diagnostics ? opts.threads : 0);
     auto run = [&](unsigned index) {
         WorkerLog* log = opts.diagnostics ? &logs[index] : nullptr;
@@ -311,6 +310,9 @@ int solver_main(int argc, char** argv, const char* name, const char* command, Mo
         try {
             auto opts = parse_options(argc, argv, default_mode);
             opts.start = Clock::now();
+            const auto remaining = Clock::time_point::max() - opts.start;
+            if (opts.seconds >= std::chrono::duration<double>(remaining).count())
+                throw std::invalid_argument("invalid time limit");
             auto deadline = opts.start + std::chrono::duration_cast<Clock::duration>(
                 std::chrono::duration<double>(opts.seconds));
             return solve(opts, deadline);

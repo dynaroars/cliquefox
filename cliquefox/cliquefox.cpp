@@ -19,6 +19,20 @@
 #include <immintrin.h>
 #endif
 
+// NPBench also compiles this file directly in C++17 mode.
+#if __cplusplus >= 202002L
+#include <bit>
+using std::countr_zero;
+using std::popcount;
+using std::rotl;
+#else
+static int countr_zero(std::uint64_t x) { return x ? __builtin_ctzll(x) : 64; }
+static int popcount(std::uint64_t x) { return __builtin_popcountll(x); }
+static std::uint64_t rotl(std::uint64_t x, int k) {
+    return (x << k) | (x >> (64 - k));
+}
+#endif
+
 struct FastRng {
     std::uint64_t s[4];
 
@@ -31,10 +45,6 @@ struct FastRng {
 
     explicit FastRng(std::uint64_t seed) {
         for (int i = 0; i < 4; ++i) s[i] = splitmix64(seed);
-    }
-
-    static inline std::uint64_t rotl(std::uint64_t x, int k) {
-        return (x << k) | (x >> (64 - k));
     }
 
     inline std::uint64_t next() {
@@ -57,10 +67,10 @@ struct FastRng {
 
 static inline int pick_nth_bit(std::uint64_t mask, int n) {
 #if defined(__BMI2__)
-    return __builtin_ctzll(_pdep_u64(std::uint64_t{1} << n, mask));
+    return countr_zero(_pdep_u64(std::uint64_t{1} << n, mask));
 #else
     while (n--) mask &= mask - 1;
-    return __builtin_ctzll(mask);
+    return countr_zero(mask);
 #endif
 }
 
@@ -237,12 +247,12 @@ struct Groups {
                 for (int k = 0; k < graph.words && minimum; ++k) {
                     const int w = (start + k) % graph.words;
                     for (auto bits = candidates[w]; bits && minimum; bits &= bits - 1) {
-                        const int v = w * 64 + __builtin_ctzll(bits);
+                        const int v = w * 64 + countr_zero(bits);
                         const auto* row = graph.neighbors(v);
                         int deg_in = 0;
                         if (size) {
                             for (int j = 0; j < graph.words; ++j)
-                                deg_in += __builtin_popcountll(row[j] & candidates[j]);
+                                deg_in += popcount(row[j] & candidates[j]);
                         }
                         if (deg_in < minimum) { minimum = deg_in; best = v; }
                     }
@@ -381,13 +391,13 @@ struct Groups {
                     if (vec_mode == 1) {
                         std::uint64_t lanes[4] = {0, 0, 0, 0};
                         for (std::uint64_t bits = forb_in_h; bits; bits &= bits - 1) {
-                            const int vh = __builtin_ctzll(bits);
+                            const int vh = countr_zero(bits);
                             lanes[vh / 10] |= std::uint64_t{1} << ((vh % 10) * 6);
                         }
                         std::memcpy(vec, lanes, 32);
                     } else {
                         for (std::uint64_t bits = forb_in_h; bits; bits &= bits - 1) {
-                            const int vh = __builtin_ctzll(bits);
+                            const int vh = countr_zero(bits);
                             vec[vh] = 1;
                         }
                     }
@@ -430,7 +440,7 @@ struct TripleSystem {
                 std::uint64_t bits = ~row[w];
                 if (w == words - 1) bits &= graph.last_mask;
                 while (bits) {
-                    const int u = (w << 6) + __builtin_ctzll(bits);
+                    const int u = (w << 6) + countr_zero(bits);
                     bits &= bits - 1;
                     if (u <= v || index[u] >= 0) continue;
                     if (seen[u] || size == 3) return false;
@@ -467,11 +477,11 @@ static std::vector<int> overlap_rank(const Graph& graph, Clock::time_point cutof
         const auto* row = graph.neighbors(u);
         for (int w = 0; w < words; ++w) {
             for (std::uint64_t bits = row[w]; bits; bits &= bits - 1) {
-                const int v = (w << 6) + __builtin_ctzll(bits);
+                const int v = (w << 6) + countr_zero(bits);
                 degrees += graph.degree[v];
                 const auto* other = graph.neighbors(v);
                 for (int j = 0; j < words; ++j)
-                    common += __builtin_popcountll(row[j] & other[j]);
+                    common += popcount(row[j] & other[j]);
             }
         }
         score[u] = static_cast<double>(common) / std::max(1, graph.degree[u]) -
@@ -577,13 +587,10 @@ public:
         }
 
         // Compact 32B-strided table (4 KB for count<=128) for vec_mode<=1, 64B-strided for vec_mode==2.
-        alignas(64) std::uint8_t cost32[128][32];
-        alignas(64) std::uint8_t cost64[128][64];
-        std::memset(cost32, 0, sizeof(cost32));
-        std::memset(cost64, 0, sizeof(cost64));
+        alignas(64) std::uint8_t cost32[128][32]{};
+        alignas(64) std::uint8_t cost64[128][64]{};
 
-        alignas(32) std::uint8_t excl_masks[65][64];
-        std::memset(excl_masks, 0, sizeof(excl_masks));
+        alignas(32) std::uint8_t excl_masks[65][64]{};
         for (int c = 0; c <= d; ++c) {
             for (int b = d; b < 64; ++b) excl_masks[c][b] = 0xFF;
             if (c < d) excl_masks[c][c] = 0xFF;
@@ -726,7 +733,7 @@ public:
                     std::uint64_t cm = conf_mask[g];
                     conf_mask[g] = 0;
                     while (cm) {
-                        const int j = __builtin_ctzll(cm);
+                        const int j = countr_zero(cm);
                         cm &= cm - 1;
                         const int s = edge_slot[g][j];
                         edge_slot[g][j] = -1;
@@ -899,7 +906,7 @@ public:
         for (int i = count - 1; i > 0; --i) std::swap(order[i], order[rng_.index(i + 1)]);
         for (int g : order) {
             Move mv = evaluate(g);
-            const int pick = pick_nth_bit(mv.ties, rng_.index(__builtin_popcountll(mv.ties)));
+            const int pick = pick_nth_bit(mv.ties, rng_.index(popcount(mv.ties)));
             assign_fast(g, pick, mv.min_cost);
         }
 
@@ -929,8 +936,8 @@ public:
                     if (k >= best_k) return;
                     int pick = -1, pick_d = 0;
                     for (std::uint64_t m = rem_mask; m; m &= m - 1) {
-                        const int u = __builtin_ctzll(m);
-                        const int du = __builtin_popcountll(adj_c[u] & rem_mask);
+                        const int u = countr_zero(m);
+                        const int du = popcount(adj_c[u] & rem_mask);
                         if (du > pick_d) { pick_d = du; pick = u; }
                     }
                     if (pick < 0) {
@@ -942,7 +949,7 @@ public:
                     self(self, rem_mask & ~(std::uint64_t{1} << pick),
                          cov_mask | (std::uint64_t{1} << pick), k + 1);
                     if (pick_d > 1) {
-                        const int add_k = __builtin_popcountll(nbrs);
+                        const int add_k = popcount(nbrs);
                         if (k + add_k < best_k) {
                             self(self, rem_mask & ~((std::uint64_t{1} << pick) | nbrs),
                                  cov_mask | nbrs, k + add_k);
@@ -1091,12 +1098,12 @@ public:
             Move mv = evaluate(a);
             if (mv.delta > 0 && b != last) {
                 Move other = evaluate(b);
-                const int x = __builtin_popcountll(mv.ties);
-                const int y = __builtin_popcountll(other.ties);
+                const int x = popcount(mv.ties);
+                const int y = popcount(other.ties);
                 if (other.delta < mv.delta || (other.delta == mv.delta && rng_.index(x + y) < y))
                     mv = other;
             }
-            const int pick = pick_nth_bit(mv.ties, rng_.index(__builtin_popcountll(mv.ties)));
+            const int pick = pick_nth_bit(mv.ties, rng_.index(popcount(mv.ties)));
             assign_fast(mv.group, pick, mv.min_cost);
             last = mv.group;
             age[last] = step;
@@ -1225,12 +1232,12 @@ private:
     template<class WordAt>
     int pick_random_bit(WordAt word) {
         int total = 0;
-        for (int w = 0; w < graph_.words; ++w) total += __builtin_popcountll(word(w));
+        for (int w = 0; w < graph_.words; ++w) total += popcount(word(w));
         if (!total) return -1;
         int skip = rng_.index(total);
         for (int w = 0; w < graph_.words; ++w) {
             const auto bits = word(w);
-            const int count = __builtin_popcountll(bits);
+            const int count = popcount(bits);
             if (skip < count) return (w << 6) + pick_nth_bit(bits, skip);
             skip -= count;
         }
@@ -1252,7 +1259,7 @@ private:
                 int best_sc = INT_MIN;
                 for (int w = 0; w < words; ++w) {
                     for (auto bits = available_[w]; bits; bits &= bits - 1) {
-                        const int v = (w << 6) + __builtin_ctzll(bits);
+                        const int v = (w << 6) + countr_zero(bits);
                         const int sc = rng_.index(ov_noise) - overlap[v];
                         if (sc > best_sc) { best_sc = sc; chosen = v; }
                     }
@@ -1266,7 +1273,7 @@ private:
                     ties_.clear();
                     for (int w = 0; w < words; ++w) {
                         for (auto bits = available_[w]; bits; bits &= bits - 1) {
-                            const int v = (w << 6) + __builtin_ctzll(bits);
+                            const int v = (w << 6) + countr_zero(bits);
                             const int p = penalty_[v];
                             if (p < min_p) { min_p = p; ties_.clear(); ties_.push_back(v); }
                             else if (p == min_p) { ties_.push_back(v); }
@@ -1279,7 +1286,7 @@ private:
                 ties_.clear();
                 for (int w = 0; w < words; ++w) {
                     for (auto bits = available_[w]; bits; bits &= bits - 1)
-                        ties_.push_back((w << 6) + __builtin_ctzll(bits));
+                        ties_.push_back((w << 6) + countr_zero(bits));
                 }
                 const int sz = static_cast<int>(ties_.size());
                 if (sz == 1) {
@@ -1296,7 +1303,7 @@ private:
                         const auto* row = graph_.neighbors(v);
                         int d = 0;
                         for (int w = 0; w < words; ++w)
-                            d += __builtin_popcountll(row[w] & available_[w]);
+                            d += popcount(row[w] & available_[w]);
                         if (d > best_d) { best_d = d; chosen = v; best_cnt = 1; }
                         else if (d == best_d && rng_.index(++best_cnt) == 0) chosen = v;
                     }
@@ -1326,7 +1333,7 @@ private:
             }
             std::uint64_t bits = (one & ~zero) & ~clique_bits_[w];
             while (bits) {
-                const int v = (w << 6) + __builtin_ctzll(bits);
+                const int v = (w << 6) + countr_zero(bits);
                 bits &= bits - 1;
                 for (int i = 0; i < csz; ++i) {
                     const int u = clq[i];
@@ -1686,7 +1693,7 @@ private:
                     bits &= rem ? ((std::uint64_t{1} << rem) - 1) : 0ULL;
                 }
                 while (bits) {
-                    const int v = (w << 6) + __builtin_ctzll(bits);
+                    const int v = (w << 6) + countr_zero(bits);
                     bits &= bits - 1;
                     edge_u[eid] = static_cast<std::uint16_t>(u);
                     edge_v[eid] = static_cast<std::uint16_t>(v);
@@ -1718,7 +1725,7 @@ private:
         const bool sparse = n >= 512 && m_comp <= 6 * n;
         if (m_comp <= 6 * n && solve_bipartite(head, nbr_v)) return;
 
-        const int blocks = (n + 63) / 64;
+        const int blocks = graph_.words;
         std::vector<std::uint64_t> affected;
         std::vector<std::uint32_t> block_min;
         const std::uint64_t all_blocks = (blocks >= 64) ? ~std::uint64_t{0} : ((std::uint64_t{1} << blocks) - 1);
@@ -1912,7 +1919,7 @@ private:
             int add_v = -1;
             if (sparse) {
                 while (dirty) {
-                    const int blk = __builtin_ctzll(dirty);
+                    const int blk = countr_zero(dirty);
                     dirty &= dirty - 1;
                     const std::uint32_t* row = ec + (blk << 6);
                     std::uint32_t lm = row[0];
@@ -1964,7 +1971,7 @@ private:
                             _mm256_loadu_si256(reinterpret_cast<const __m256i*>(ec + u)), vtarget);
                         int mask = _mm256_movemask_ps(_mm256_castsi256_ps(eq));
                         while (mask) {
-                            const int idx = u + __builtin_ctz(mask);
+                            const int idx = u + countr_zero(static_cast<unsigned>(mask));
                             mask &= mask - 1;
                             const std::uint32_t a = age[idx];
                             if (a < best_age || add_v < 0) { best_age = a; add_v = idx; }
@@ -2088,7 +2095,7 @@ int main(int argc, char** argv) {
             else if (hybrid_dense) stats.report("hybrid-repair");
             else stats.report("bit-pls");
         }
-        auto result = portfolio(opts, false, [&](unsigned index, Exchange* shared) {
+        auto result = portfolio(opts, [&](unsigned index, Exchange* shared) {
             CliqueSearch search(graph, deadline, opts.seed + index, shared);
             if (reduced) {
                 search.triples(triples);

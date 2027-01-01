@@ -1,6 +1,6 @@
-CXXFLAGS ?= -O3 -march=native -std=c++17 -Wall -Wextra
+CXXFLAGS ?= -O3 -march=native -std=c++23 -Wall -Wextra
 
-cliquefox: cliquefox.cpp parallel.hpp
+cliquefox: cliquefox.cpp parallel.hpp Makefile
 	$(CXX) $(CXXFLAGS) -pthread $< -o $@
 
 .PHONY: test

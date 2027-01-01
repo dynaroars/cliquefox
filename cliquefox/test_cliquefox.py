@@ -47,6 +47,23 @@ class CliqueFoxTests(unittest.TestCase):
         self.assertEqual(answer['value'], max(len(w['vertices']) for w in workers))
         return answer['value'], [w['fresh'] for w in workers]
 
+    def test_option_bounds_and_trace(self):
+        exe = Path(__file__).with_name('cliquefox')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'graph.dimacs'
+            path.write_text('p edge 3 3\ne 1 2\ne 1 3\ne 2 3\n')
+            for args in [('0', '--seed', str(2**64)), ('0', '--threads', '1x'),
+                         ('0', '--seed', '+1'), ('0', '--seed', ''), ('0', '-1'),
+                         ('nan',), ('inf',), ('1e20',)]:
+                with self.subTest(args=args):
+                    result = subprocess.run([exe, path, *args], capture_output=True, timeout=3)
+                    self.assertEqual(result.returncode, 2)
+            result = subprocess.run([exe, path, '0', str(2**64 - 1), '--trace'],
+                                    capture_output=True, text=True, check=True, timeout=3)
+            events = [json.loads(line) for line in result.stderr.splitlines() if line.startswith('{')]
+            self.assertEqual(sorted(events[-1]['witness']), [1, 2, 3])
+            self.assertEqual(events[-1]['value'], json.loads(result.stdout)['value'])
+
     def test_word_boundaries(self):
         for n in (0, 1, 63, 64, 65, 127, 128, 129):
             with self.subTest(n=n):
