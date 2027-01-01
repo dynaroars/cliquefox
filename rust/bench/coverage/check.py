@@ -17,12 +17,60 @@ import report
 import run
 
 
+def export_witnesses(path, rows):
+    # Pick one run per graph, breaking ties by the earliest reported time.
+    best = {}
+    for row in rows:
+        for event in row["trace"]:
+            if event["elapsed_s"] > row["seconds"]:
+                break
+            rank = (-event["value"], event["elapsed_s"], row["seed"])
+            g = row["graph"]
+            if g not in best or rank < best[g][0]:
+                best[g] = (rank, row, event)
+    with path.open("x") as f:
+        out = csv.writer(f, lineterminator="\n")
+        out.writerow(
+            [
+                "graph",
+                "sha256",
+                "workers",
+                "seed",
+                "target",
+                "value",
+                "elapsed_s",
+                "vertices",
+            ]
+        )
+        for g in sorted(best):
+            _, r, e = best[g]
+            out.writerow(
+                [
+                    g,
+                    r["sha256"],
+                    len(r["cpus"]),
+                    r["seed"],
+                    report.TARGET[g],
+                    e["value"],
+                    e["elapsed_s"],
+                    json.dumps(sorted(e["witness"])),
+                ]
+            )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workers", type=int, choices=[1, 16])
-    parser.add_argument("binary", type=Path)
+    parser.add_argument(
+        "binary", nargs="?", type=Path, help="Omit to verify an existing archive"
+    )
     parser.add_argument(
         "--original", action="store_true", help="Use the original five serial seeds"
+    )
+    parser.add_argument(
+        "--witnesses",
+        type=Path,
+        help="Export the largest verified clique per graph to a new CSV file",
     )
     args = parser.parse_args()
     if not os.environ.get("BENCH_DIR"):
@@ -31,8 +79,12 @@ def main():
     if seeds.step < args.workers:
         parser.error("Original seeds would overlap across workers.")
     suite = (args.workers, 1, run.NAMES, seeds)
-    bins = {"rust": args.binary.resolve()}
-    if not report.ARCHIVE.exists():
+    if args.binary and report.ARCHIVE.exists():
+        parser.error("Use a fresh BENCH_DIR or omit the binary to verify the archive.")
+    if not args.binary and not report.ARCHIVE.is_file():
+        parser.error("Missing archive. Supply the solver binary to create one.")
+    bins = {"rust": args.binary.resolve()} if args.binary else {"rust": None}
+    if args.binary:
         run.RAW.mkdir(parents=True, exist_ok=True)
         with ThreadPoolExecutor(len(run.CPUS)) as pool:
             list(pool.map(lambda jobs: run.lane(jobs, bins), run.schedule(*suite)))
@@ -43,13 +95,16 @@ def main():
         with gzip.open(report.ARCHIVE, "rt") as f:
             rows = [json.loads(line) for line in f]
     events = report.verify(rows, [suite], bins)
-    if not report.ARCHIVE.exists():
+    if args.binary:
         with gzip.open(report.ARCHIVE, "xt") as f:
             for row in rows:
                 f.write(json.dumps(row, separators=(",", ":")) + "\n")
     per_graph = defaultdict(list)
+    per_seed = defaultdict(int)
     for row in rows:
-        per_graph[row["graph"]].append(report.measure(row))
+        value, hit = report.measure(row)
+        per_graph[row["graph"]].append((value, hit))
+        per_seed[row["seed"]] += int(hit is not None)
     buf = io.StringIO()
     out = csv.writer(buf, lineterminator="\n")
     out.writerow(["graph", "target", "best", "hits", "mean_ms"])
@@ -68,10 +123,25 @@ def main():
             ]
         )
     path = run.HERE / "scores.csv"
-    if path.exists() and buf.getvalue() != path.read_text():
-        raise ValueError("scores changed")
-    if not path.exists():
+    if args.binary:
         path.write_text(buf.getvalue())
+    elif buf.getvalue() != path.read_text():
+        raise ValueError("scores changed")
+    if args.witnesses:
+        export_witnesses(args.witnesses, rows)
+    print("Hits per seed", sorted(per_seed.items()))
+    print(
+        "Capped mean ms",
+        round(
+            1000
+            * mean(
+                t if t is not None else 1
+                for values in per_graph.values()
+                for _, t in values
+            ),
+            3,
+        ),
+    )
     print("Verified", len(rows), "trials and", events, "improvements")
     print(
         "Coverage",
