@@ -13,7 +13,36 @@
 #include "../../../cliquefox/cliquefox.cpp"
 #undef main
 
+void test_rewards() {
+    std::FILE* out = std::tmpfile();
+    assert(out);
+    policy::Sample sample{16, {}, {}, 4, 0, 4, 100};
+    sample.observe(101, 4, out);
+    for (int step : {101, 103}) {
+        try {
+            sample.observe(step, 3, out);
+            assert(false);
+        } catch (const std::logic_error&) {}
+    }
+    for (int step = 102; step < 116; ++step) sample.observe(step, 4, out);
+    assert(std::ftell(out) == 0);
+    sample.observe(116, 2, out);
+    sample = {16, {}, {}, 4, 0, 4, 200};
+    sample.observe(201, 4, out);
+    sample.observe(202, 0, out);
+    sample.observe(203, 0, out);
+    std::rewind(out);
+    float row[25];
+    for (float reward : {1.0625f, 3.875f}) {
+        assert(std::fread(row, sizeof(float), 25, out) == 25);
+        assert(row[24] == reward);
+    }
+    assert(std::fgetc(out) == EOF);
+    std::fclose(out);
+}
+
 int main() {
+    test_rewards();
     float largest = 0;
     for (int i = 0; i < 128; ++i) {
         policy::Features x;

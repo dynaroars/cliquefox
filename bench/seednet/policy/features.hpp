@@ -32,7 +32,6 @@ Features features(int g, int v, std::uint64_t step, int conflicts, const Groups&
     return x;
 }
 
-#ifdef COLLECT_REPAIRS
 // Log an unbiased random ordering of a pair of tied moves. Execute the
 // first, then let the normal solver continue for the rest of the horizon.
 struct Sample {
@@ -40,10 +39,9 @@ struct Sample {
     unsigned left = 0;
     Features chosen{}, other{};
     int start = 0, sum = 0, best = 0;
-
     std::uint64_t started = 0;
 
-    void observe(std::uint64_t step, int cost) {
+    void observe(std::uint64_t step, int cost, std::FILE* out = stdout) {
         if (!left) return;
         if (step - started != horizon - left + 1)
             throw std::logic_error("missing or repeated repair observation");
@@ -52,13 +50,12 @@ struct Sample {
         if (--left && cost) return;
         left = 0;  // Zero is absorbing for a solved assignment.
         const float reward = start - 0.5f * (best + float(sum) / horizon);
-        if (std::fwrite(chosen.data(), sizeof(float), chosen.size(), stdout) != chosen.size() ||
-            std::fwrite(other.data(), sizeof(float), other.size(), stdout) != other.size() ||
-            std::fwrite(&reward, sizeof(float), 1, stdout) != 1)
+        if (std::fwrite(chosen.data(), sizeof(float), chosen.size(), out) != chosen.size() ||
+            std::fwrite(other.data(), sizeof(float), other.size(), out) != other.size() ||
+            std::fwrite(&reward, sizeof(float), 1, out) != 1)
             throw std::runtime_error("failed to write repair sample");
     }
 };
-#endif
 } // namespace policy
 
 #if !defined(COLLECT_REPAIRS) && !defined(PAIR_CONTROL)
