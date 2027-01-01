@@ -13,7 +13,7 @@ use std::{process::ExitCode, time::Instant};
 fn solve(mut opts: Options) -> Result<(), &'static str> {
     let start = Instant::now();
     let end = start.checked_add(opts.budget).ok_or("invalid time limit")?;
-    let g = Graph::parse(&std::fs::read(&opts.path).map_err(|_| "cannot read graph")?)?;
+    let g = Graph::read(std::fs::File::open(&opts.path).map_err(|_| "cannot open graph")?)?;
     let profile = Instant::now();
     let n = g.n;
     let edges = g.degree.iter().sum::<usize>() / 2;

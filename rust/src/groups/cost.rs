@@ -7,6 +7,15 @@ use crate::graph::bits;
 #[derive(Clone, Copy, Default)]
 pub(super) struct Block([u64; 4]);
 
+impl Block {
+    #[inline]
+    fn update(&mut self, a: &Self, b: &Self) {
+        for j in 0..4 {
+            self.0[j] = self.0[j].wrapping_add(a.0[j]).wrapping_sub(b.0[j]);
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Layout {
     width: usize,
@@ -47,18 +56,23 @@ impl Layout {
     ) {
         let width = neighbors.len() * self.stride;
         let added = &rows[new * width..(new + 1) * width];
-        let removed = if old == usize::MAX {
-            None
+        if self.stride == 1 && old != usize::MAX {
+            let removed = &rows[old * width..(old + 1) * width];
+            for ((&h, a), b) in neighbors.iter().zip(added).zip(removed) {
+                let block = &mut cost[h][0];
+                block.update(a, b);
+            }
         } else {
-            Some(&rows[old * width..(old + 1) * width])
-        };
-        for (i, &h) in neighbors.iter().enumerate() {
-            for (k, block) in cost[h][..self.stride].iter_mut().enumerate() {
-                let offset = i * self.stride + k;
-                let a = added[offset];
-                let b = removed.map_or(Block::default(), |v| v[offset]);
-                for j in 0..4 {
-                    block.0[j] = block.0[j].wrapping_add(a.0[j]).wrapping_sub(b.0[j]);
+            for (i, &h) in neighbors.iter().enumerate() {
+                for (k, block) in cost[h][..self.stride].iter_mut().enumerate() {
+                    let offset = i * self.stride + k;
+                    let a = &added[offset];
+                    let b = if old == usize::MAX {
+                        Block::default()
+                    } else {
+                        rows[old * width + offset]
+                    };
+                    block.update(a, &b);
                 }
             }
         }

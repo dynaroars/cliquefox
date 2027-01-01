@@ -162,10 +162,12 @@ impl Worker<'_> {
         s.size.store(size, Release);
         if s.trace {
             let elapsed = s.start.elapsed().as_secs_f64();
-            eprintln!(
+            // Format before writing to unbuffered stderr. A trace is one record.
+            let line = format!(
                 r#"{{"elapsed_s":{elapsed},"value":{size},"witness":{:?}}}"#,
                 ids(&self.best)
             );
+            eprintln!("{line}");
         }
     }
     pub fn consider(&mut self, clique: &[usize]) {

@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::{io::Read, time::Instant};
 pub struct Graph {
     pub n: usize,
     pub words: usize,
@@ -77,10 +77,49 @@ impl Graph {
         all
     }
 
-    // Each record ends at a line boundary, including input read from a FIFO.
-    pub fn parse(mut data: &[u8]) -> Result<Self, &'static str> {
+    // Reuse a bounded input buffer, retaining a partial record across reads.
+    // A FIFO may have a single writer, so never reopen the input.
+    pub fn read(mut file: impl Read) -> Result<Self, &'static str> {
+        let mut buf = vec![0u8; 128 * 1024];
+        let mut used = 0;
         let mut result = None;
         let (mut declared, mut count) = (0, 0);
+        loop {
+            if used == buf.len() {
+                buf.resize(used * 2, 0);
+            }
+            let n = match file.read(&mut buf[used..]) {
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => return Err("cannot read graph"),
+                Ok(n) => n,
+            };
+            used += n;
+            let end = if n == 0 {
+                used
+            } else if let Some(i) = buf[..used].iter().rposition(|&b| b == b'\n') {
+                i + 1
+            } else {
+                continue;
+            };
+            Self::records(&buf[..end], &mut result, &mut declared, &mut count)?;
+            if n == 0 {
+                break;
+            }
+            buf.copy_within(end..used, 0);
+            used -= end;
+        }
+        if count != declared {
+            eprintln!("warning: DIMACS header declares {declared} edges, read {count}")
+        }
+        result.ok_or("missing DIMACS header")
+    }
+
+    fn records(
+        mut data: &[u8],
+        result: &mut Option<Self>,
+        declared: &mut usize,
+        count: &mut usize,
+    ) -> Result<(), &'static str> {
         loop {
             while data.first().is_some_and(|&x| x <= b' ') {
                 data = &data[1..]
@@ -107,8 +146,8 @@ impl Graph {
                         return Err("invalid DIMACS header");
                     }
                     let n = number(&mut data)?;
-                    declared = number(&mut data)?;
-                    result = Some(Self::new(n)?);
+                    *declared = number(&mut data)?;
+                    *result = Some(Self::new(n)?);
                     "invalid DIMACS header"
                 }
                 b'e' => {
@@ -119,7 +158,7 @@ impl Graph {
                         return Err("invalid DIMACS edge");
                     }
                     g.add(u, v);
-                    count += 1;
+                    *count += 1;
                     "invalid DIMACS edge"
                 }
                 _ => return Err("unexpected DIMACS record"),
@@ -129,10 +168,7 @@ impl Graph {
                 return Err(error);
             }
         }
-        if count != declared {
-            eprintln!("warning: DIMACS header declares {declared} edges, read {count}")
-        }
-        result.ok_or("missing DIMACS header")
+        Ok(())
     }
 
     pub fn overlap(&self, cutoff: Instant) -> Vec<usize> {
