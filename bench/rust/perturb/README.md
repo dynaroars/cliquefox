@@ -1,7 +1,7 @@
 # Does a learned endpoint order improve grouped search?
 
 Standard Rust reached the target more often than either perturbation policy in both experiments.
-We kept standard search as the default.
+We kept standard search as the default and removed the `--perturb` CLI flag from `master`; the experimental implementation is archived at tag `archive/research/perturb-rust` (`450c5a3`).
 Each count covers 21 FRB graphs with ten fresh seeds per graph.
 
 | Policy | [One second](summary.csv) | Mean time to target (ms) | [Two million steps](fixed/summary.csv) |
@@ -54,18 +54,19 @@ We compared move fingerprints, final generator states, improving cliques and fin
 ## Reproduce
 
 From the repository root, use the sibling NPBench checkout or set `GRAPHS` to the directory of normalized DIMACS files.
-The replay requires GCC and commit `de121f7` from `research/perturb` in the local Git history.
+Verifying the archived results works directly on `master`.
+Rerunning `perturb_replay.py` or collecting fresh runs requires checking out `archive/research/perturb-rust` (`450c5a3`), plus GCC and commit `de121f7` from `archive/research/perturb` for the replay.
 
 ```sh
 python3 bench/rust/perturb.py
 python3 bench/rust/perturb.py --fixed
-python3 bench/rust/perturb_replay.py
 ```
 
-To collect fresh results on Linux with the CPU IDs above, use separate output directories.
+To repeat the replay or collect fresh results on Linux with the CPU IDs above, check out `archive/research/perturb-rust` in a separate worktree and use separate output directories.
 
 ```sh
 make
+python3 bench/rust/perturb_replay.py
 out=$(mktemp -d)
 BENCH_DIR="$out/timed" python3 bench/rust/perturb.py --run
 BENCH_DIR="$out/fixed" python3 bench/rust/perturb.py --run --fixed

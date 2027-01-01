@@ -494,25 +494,8 @@ fn min_cover(adj: &[u64; 48], remaining: u64, cover: u64, best: &mut u64) {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-pub enum Perturb {
-    Standard,
-    Random,
-    Offline,
-}
-
-// Frozen actions from research/perturb. The low bit (degree comparison)
-// never changes the action in either member of any adjacent pair of states.
-fn offline_reverse(dense: bool, conflicts: usize, age: usize) -> bool {
-    if dense {
-        conflicts <= 4 && age < 16
-    } else {
-        conflicts > 4
-    }
-}
-
 impl Groups {
-    pub fn search(&self, w: &mut Worker, policy: Perturb, dense: bool) -> bool {
+    pub fn search(&self, w: &mut Worker) -> bool {
         let count = self.groups.len();
         let mut s = Assignment::new(self);
         let mut order: Vec<_> = (0..count).collect();
@@ -526,17 +509,8 @@ impl Groups {
         }
         let mut age = vec![0; count];
         let mut last = NONE;
-        // Match the C++ control without consuming the search RNG.
-        let mut coin = w.rng.clone();
-        coin.next();
-        let mut best = 0;
-        let mut improved = 0;
         let mut low = s.conflicts.len() + 1;
         for step in 1usize.. {
-            if policy != Perturb::Standard && w.best.len() > best {
-                improved = step;
-                best = w.best.len();
-            }
             let len = s.conflicts.len();
             if len < low
                 || (len <= 2 && w.best.len() < count - 1)
@@ -569,17 +543,6 @@ impl Groups {
             let Edge { mut a, mut b, .. } = s.conflicts[w.rng.index(len)];
             if a == last || (b != last && age[b] < age[a]) {
                 std::mem::swap(&mut a, &mut b);
-            }
-            if policy != Perturb::Standard && step % 64 == 0 && step - improved >= 512 && b != last
-            {
-                let reverse = match policy {
-                    Perturb::Random => coin.index(2) != 0,
-                    Perturb::Offline => offline_reverse(dense, len, step - age[b]),
-                    Perturb::Standard => false,
-                };
-                if reverse {
-                    std::mem::swap(&mut a, &mut b);
-                }
             }
             let mut m = s.evaluate(a);
             if m.delta > 0 && b != last {
@@ -654,16 +617,5 @@ fn compressed_conflicts_match_neighbor_order() {
             }
         }
         assert_eq!(blocking(&active, &row, mask), expected)
-    }
-}
-
-#[test]
-fn frozen_actions_match_training_table() {
-    // State order in bench/perturb/training.csv at de121f7.
-    let actions = [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1];
-    for (state, action) in actions.into_iter().enumerate() {
-        let conflicts = if state & 4 != 0 { 4 } else { 5 };
-        let age = if state & 2 != 0 { 15 } else { 16 };
-        assert_eq!(offline_reverse(state & 8 != 0, conflicts, age), action == 1);
     }
 }

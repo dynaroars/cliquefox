@@ -26,10 +26,6 @@ When it finds such a partition with few constraints between groups, each worker 
 This search follows [Rosin’s ULSA](https://arxiv.org/abs/1411.7480) and maintains conflict counts for candidate vertices as assignments change.
 A worker reports only conflict-free subsets and can stop the portfolio when it finds a clique with one vertex per group.
 
-Use `--perturb offline` to try the frozen policy or `--perturb random` for a coin flip when grouped search stalls.
-Both options require automatic mode and affect only grouped search.
-The [three-way comparison](bench/rust/perturb/) uses the same graphs and seeds for these policies and the default `--perturb standard`.
-
 For very dense graphs, CliqueFox also checks whether the complement consists of disjoint triangles linked to an independent set of core vertices.
 When every triangle has three distinct anchors and each triangle vertex has exactly one external neighbor, CliqueFox searches the core for subsets that contain no full anchor triple.
 It adds one compatible vertex per triangle to reconstruct a clique.
