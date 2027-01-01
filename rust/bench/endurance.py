@@ -1,4 +1,4 @@
-"""Longer Rust runs on the five search plans, checked against the input graphs."""
+"""Longer runs on the five search plans, checked against the input graphs."""
 
 import gzip
 import json
@@ -24,7 +24,16 @@ def solve(binary, graph, workers, seconds, seed):
     path = GRAPHS / (graph + ".dimacs")
     start = monotonic()
     p = subprocess.run(
-        [binary, path, str(seconds), str(seed), "--threads", str(workers), "--trace", "--diagnostics"],
+        [
+            binary,
+            path,
+            str(seconds),
+            str(seed),
+            "--threads",
+            str(workers),
+            "--trace",
+            "--diagnostics",
+        ],
         capture_output=True,
         text=True,
         check=True,
@@ -98,10 +107,10 @@ def main():
     else:
         with gzip.open(out, "rt") as f:
             rows = list(map(json.loads, f))
-        if [(r["graph"], r["workers"], r["seconds"]) for r in rows] != CASES or len(
-            {r["binary"] for r in rows}
-        ) != 1:
-            raise ValueError("Unexpected run list or binary")
+        expected = [(*case, 920001 + i * 32) for i, case in enumerate(CASES)]
+        actual = [(r["graph"], r["workers"], r["seconds"], r["seed"]) for r in rows]
+        if actual != expected or len({r["binary"] for r in rows}) != 1:
+            raise ValueError("Unexpected run list, seed or binary")
         for row in rows:
             check(row)
 
