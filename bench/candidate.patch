@@ -1,0 +1,1598 @@
+--- a/cliquefox.cpp
++++ b/cliquefox.cpp
+@@ -2,0 +3 @@
++#include <atomic>
+@@ -8 +8,0 @@
+-#include <memory>
+@@ -9,0 +10,2 @@
++#include <memory>
++#include <mutex>
+@@ -21,0 +24,14 @@
++// Ablatable feature switches (set to 0 at compile time to ablate).
++#ifndef CAND_ADAPTIVE_METHOD
++#define CAND_ADAPTIVE_METHOD 1
++#endif
++#ifndef CAND_CONFLICT_GROUPED
++#define CAND_CONFLICT_GROUPED 1
++#endif
++#ifndef CAND_PARALLEL_EXCHANGE
++#define CAND_PARALLEL_EXCHANGE 1
++#endif
++#ifndef CAND_STRUCT_DETECT
++#define CAND_STRUCT_DETECT 1
++#endif
++
+@@ -122 +137,0 @@
+-        // Reject trailing non-whitespace characters (e.g. "2x").
+@@ -194 +208,0 @@
+-    // A FIFO may have only one writer. Keep the original stream open.
+@@ -204,3 +218,337 @@
+-// A clique can contain at most one vertex per independent set. Group search
+-// uses dense local IDs translated back to graph IDs by vertex[], with
+-// cache-aligned AVX2+BMI2 tables for fast min-conflicts search.
++struct StructInfo {
++    double comp_tri_ratio = 1.0;
++    int color_ub = 0;
++    int dominated_count = 0;
++    bool structured_dense = false;
++    std::vector<unsigned char> dominated;
++
++    void analyze(const Graph& graph, double density, std::int64_t m_comp,
++                 bool has_groups, Clock::time_point cutoff) {
++#if CAND_STRUCT_DETECT
++        const int n = graph.n;
++        const int words = graph.words;
++        if (n < 32 || n > 4096 || density < 0.50 || Clock::now() >= cutoff) return;
++
++        // 1. Sampled complement triangle / common-non-neighbor clustering ratio.
++        FastRng rng(0x51a7c0deULL ^ static_cast<std::uint64_t>(n));
++        double obs_common = 0.0, exp_common = 0.0;
++        const int sample_n = std::min(n, 96);
++        for (int s = 0; s < sample_n; ++s) {
++            if ((s & 15) == 0 && Clock::now() >= cutoff) break;
++            const int u = (n <= sample_n) ? s : rng.index(n);
++            const int cdu = n - 1 - graph.degree[u];
++            if (cdu < 2) continue;
++            const auto* ru = graph.neighbors(u);
++            int checked = 0;
++            const int w0 = rng.index(words);
++            for (int k = 0; k < words && checked < 6; ++k) {
++                const int w = (w0 + k) % words;
++                std::uint64_t cb = ~ru[w];
++                if (w == words - 1) cb &= graph.last_mask;
++                if (w == (u >> 6)) cb &= ~(std::uint64_t{1} << (u & 63));
++                while (cb && checked < 6) {
++                    const int v = (w << 6) + __builtin_ctzll(cb);
++                    cb &= cb - 1;
++                    const int cdv = n - 1 - graph.degree[v];
++                    if (cdv < 2) continue;
++                    const auto* rv = graph.neighbors(v);
++                    int common = 0;
++                    for (int j = 0; j < words; ++j) {
++                        std::uint64_t m = ~ru[j] & ~rv[j];
++                        if (j == words - 1) m &= graph.last_mask;
++                        common += __builtin_popcountll(m);
++                    }
++                    common = std::max(0, common - 2);
++                    obs_common += static_cast<double>(common);
++                    exp_common += static_cast<double>(cdu - 1) * static_cast<double>(cdv - 1) /
++                                  std::max(1, n - 2);
++                    ++checked;
++                }
++            }
++        }
++        if (exp_common > 1.0) comp_tri_ratio = obs_common / exp_common;
++
++        // 2. Greedy independent-set cover (coloring upper bound) on dense non-grouped graphs.
++        if (!has_groups && density >= 0.70 && Clock::now() < cutoff) {
++            std::vector<std::uint64_t> pool(words, ~std::uint64_t{0});
++            if (words > 0) pool[words - 1] = graph.last_mask;
++            std::vector<std::uint64_t> cand(words);
++            int remaining = n;
++            int classes = 0;
++            // Order vertices by ascending degree (highest complement degree first) for larger IS.
++            std::vector<int> order(n);
++            std::iota(order.begin(), order.end(), 0);
++            std::sort(order.begin(), order.end(), [&](int a, int b) {
++                if (graph.degree[a] != graph.degree[b]) return graph.degree[a] < graph.degree[b];
++                return a < b;
++            });
++            int cursor = 0;
++            while (remaining > 0) {
++                if ((classes & 7) == 0 && Clock::now() >= cutoff) {
++                    classes = 0;
++                    break;
++                }
++                while (cursor < n && !((pool[order[cursor] >> 6] >> (order[cursor] & 63)) & 1ULL))
++                    ++cursor;
++                if (cursor >= n) break;
++                const int seed_v = order[cursor];
++                pool[seed_v >> 6] &= ~(std::uint64_t{1} << (seed_v & 63));
++                --remaining;
++                const auto* r0 = graph.neighbors(seed_v);
++                for (int w = 0; w < words; ++w) cand[w] = pool[w] & ~r0[w];
++                while (true) {
++                    int pick = -1;
++                    for (int w = 0; w < words; ++w) {
++                        if (cand[w]) {
++                            pick = (w << 6) + __builtin_ctzll(cand[w]);
++                            break;
++                        }
++                    }
++                    if (pick < 0) break;
++                    pool[pick >> 6] &= ~(std::uint64_t{1} << (pick & 63));
++                    --remaining;
++                    const auto* rp = graph.neighbors(pick);
++                    for (int w = 0; w < words; ++w) cand[w] &= pool[w] & ~rp[w];
++                }
++                ++classes;
++            }
++            if (classes > 0) {
++                color_ub = classes;
++                const double avg_cls = static_cast<double>(n) / static_cast<double>(classes);
++                if (density >= 0.75 && comp_tri_ratio >= 1.20 && avg_cls >= 8.0) {
++                    structured_dense = true;
++                }
++            }
++        }
++
++        // 3. Exact non-adjacent dominance / false-twin reduction on compact dense complements.
++        if (!has_groups && density >= 0.75 && m_comp <= 250000 && comp_tri_ratio >= 1.15 &&
++            Clock::now() < cutoff) {
++            dominated.assign(n, 0);
++            for (int u = 0; u < n; ++u) {
++                if ((u & 31) == 0 && Clock::now() >= cutoff) break;
++                if (dominated[u]) continue;
++                const auto* ru = graph.neighbors(u);
++                const int du = graph.degree[u];
++                bool dom = false;
++                for (int w = 0; w < words && !dom; ++w) {
++                    std::uint64_t cb = ~ru[w];
++                    if (w == words - 1) cb &= graph.last_mask;
++                    if (w == (u >> 6)) cb &= ~(std::uint64_t{1} << (u & 63));
++                    while (cb) {
++                        const int v = (w << 6) + __builtin_ctzll(cb);
++                        cb &= cb - 1;
++                        if (dominated[v]) continue;
++                        const int dv = graph.degree[v];
++                        if (dv < du || (dv == du && v < u)) continue;
++                        const auto* rv = graph.neighbors(v);
++                        bool subset = true;
++                        for (int j = 0; j < words; ++j) {
++                            if (ru[j] & ~rv[j]) { subset = false; break; }
++                        }
++                        if (subset) {
++                            dominated[u] = 1;
++                            ++dominated_count;
++                            dom = true;
++                            break;
++                        }
++                    }
++                }
++            }
++            if (dominated_count == 0) dominated.clear();
++        }
++#else
++        (void)graph; (void)density; (void)m_comp; (void)has_groups; (void)cutoff;
++#endif
++    }
++};
++
++struct SharedPool {
++    static constexpr int MAX_ELITES = 8;
++    static constexpr int MAX_GROUP_STATES = 4;
++
++    struct Elite {
++        std::vector<int> clique;
++        std::uint64_t sig = 0;
++        unsigned owner = 0;
++    };
++
++    struct GroupState {
++        int conflicts = INT_MAX;
++        std::vector<int> choice;
++        unsigned owner = 0;
++        std::uint64_t gen = 0;
++    };
++
++    std::mutex mutex_;
++    std::vector<Elite> elites_;
++    std::vector<std::uint32_t> freq_;
++    std::atomic<int> best_size_{0};
++    std::atomic<std::uint64_t> clique_imports_{0};
++    std::atomic<std::uint64_t> grouped_imports_{0};
++    std::atomic<int> method_best_[2] = {0, 0};
++    std::atomic<std::uint64_t> method_hits_[2] = {0, 0};
++
++    std::vector<GroupState> group_states_;
++    std::atomic<int> best_group_conf_{INT_MAX};
++    std::uint64_t group_gen_ = 0;
++
++    explicit SharedPool(int n) : freq_(static_cast<std::size_t>(std::max(0, n)), 0) {}
++
++    static std::uint64_t clique_sig(const std::vector<int>& clq) {
++        std::uint64_t h = 0;
++        for (int v : clq) {
++            std::uint64_t x = static_cast<std::uint64_t>(v + 1) * 0x9e3779b97f4a7c15ULL;
++            h ^= x ^ (x >> 33);
++        }
++        return h;
++    }
++
++    void note_method(int arm, int sz) {
++        int cur = method_best_[arm].load(std::memory_order_relaxed);
++        while (sz > cur && !method_best_[arm].compare_exchange_weak(cur, sz, std::memory_order_relaxed)) {}
++        method_hits_[arm].fetch_add(1, std::memory_order_relaxed);
++    }
++
++    int get_method_best(int arm) const {
++        return method_best_[arm].load(std::memory_order_relaxed);
++    }
++
++    int global_best() const {
++        return best_size_.load(std::memory_order_relaxed);
++    }
++
++    void publish_clique(unsigned owner, const std::vector<int>& clique) {
++#if CAND_PARALLEL_EXCHANGE
++        const int sz = static_cast<int>(clique.size());
++        const int cur = best_size_.load(std::memory_order_relaxed);
++        if (sz + 1 < cur) return;
++        const std::uint64_t sig = clique_sig(clique);
++        std::lock_guard<std::mutex> lk(mutex_);
++        const int gbest = best_size_.load(std::memory_order_relaxed);
++        if (sz + 1 < gbest) return;
++        if (sz > gbest) best_size_.store(sz, std::memory_order_relaxed);
++
++        for (const auto& e : elites_) {
++            if (e.sig == sig && static_cast<int>(e.clique.size()) == sz) return;
++        }
++        if (static_cast<int>(elites_.size()) < MAX_ELITES) {
++            elites_.push_back({clique, sig, owner});
++        } else {
++            int worst = 0;
++            for (int i = 1; i < MAX_ELITES; ++i) {
++                if (elites_[i].clique.size() < elites_[worst].clique.size()) worst = i;
++            }
++            if (sz >= static_cast<int>(elites_[worst].clique.size())) {
++                elites_[worst] = {clique, sig, owner};
++            } else {
++                return;
++            }
++        }
++        for (int v : clique) {
++            if (v >= 0 && v < static_cast<int>(freq_.size()) && freq_[v] < 1000000u)
++                ++freq_[v];
++        }
++#else
++        (void)owner; (void)clique;
++#endif
++    }
++
++    bool adopt_clique(unsigned worker, int local_best, std::vector<int>& out,
++                      FastRng& rng, bool allow_same_size) {
++#if CAND_PARALLEL_EXCHANGE
++        const int gbest = best_size_.load(std::memory_order_relaxed);
++        if (gbest < local_best || (!allow_same_size && gbest <= local_best)) return false;
++        std::lock_guard<std::mutex> lk(mutex_);
++        if (elites_.empty()) return false;
++        int cand[MAX_ELITES];
++        int nc = 0;
++        int best_other = -1;
++        for (int i = 0; i < static_cast<int>(elites_.size()); ++i) {
++            const int esz = static_cast<int>(elites_[i].clique.size());
++            if (esz > local_best || (allow_same_size && esz >= local_best && elites_[i].owner != worker)) {
++                if (esz > best_other) { best_other = esz; nc = 0; }
++                if (esz == best_other) cand[nc++] = i;
++            }
++        }
++        if (nc == 0) return false;
++        const int pick = cand[rng.index(nc)];
++        out = elites_[pick].clique;
++        clique_imports_.fetch_add(1, std::memory_order_relaxed);
++        return true;
++#else
++        (void)worker; (void)local_best; (void)out; (void)rng; (void)allow_same_size;
++        return false;
++#endif
++    }
++
++    std::uint32_t vertex_freq(int v) {
++#if CAND_PARALLEL_EXCHANGE
++        std::lock_guard<std::mutex> lk(mutex_);
++        return (v >= 0 && v < static_cast<int>(freq_.size())) ? freq_[v] : 0u;
++#else
++        (void)v;
++        return 0u;
++#endif
++    }
++
++    void publish_grouped(unsigned owner, int conflicts, const std::vector<int>& choice) {
++#if CAND_PARALLEL_EXCHANGE
++        const int cur = best_group_conf_.load(std::memory_order_relaxed);
++        if (cur <= 20 && conflicts > cur + 2) return;
++        std::lock_guard<std::mutex> lk(mutex_);
++        if (conflicts < best_group_conf_.load(std::memory_order_relaxed))
++            best_group_conf_.store(conflicts, std::memory_order_relaxed);
++        ++group_gen_;
++        for (auto& gs : group_states_) {
++            if (gs.owner == owner) {
++                if (conflicts <= gs.conflicts) {
++                    gs.conflicts = conflicts;
++                    gs.choice = choice;
++                    gs.gen = group_gen_;
++                }
++                return;
++            }
++        }
++        if (static_cast<int>(group_states_.size()) < MAX_GROUP_STATES) {
++            group_states_.push_back({conflicts, choice, owner, group_gen_});
++        } else {
++            int worst = 0;
++            for (int i = 1; i < MAX_GROUP_STATES; ++i)
++                if (group_states_[i].conflicts > group_states_[worst].conflicts) worst = i;
++            if (conflicts < group_states_[worst].conflicts)
++                group_states_[worst] = {conflicts, choice, owner, group_gen_};
++        }
++#else
++        (void)owner; (void)conflicts; (void)choice;
++#endif
++    }
++
++    bool adopt_grouped(unsigned worker, int cur_conflicts, std::vector<int>& out,
++                       std::uint64_t& last_gen, FastRng& rng) {
++#if CAND_PARALLEL_EXCHANGE
++        const int best_c = best_group_conf_.load(std::memory_order_relaxed);
++        if (best_c >= cur_conflicts) return false;
++        std::lock_guard<std::mutex> lk(mutex_);
++        int cand[MAX_GROUP_STATES];
++        int nc = 0;
++        int min_c = cur_conflicts;
++        for (int i = 0; i < static_cast<int>(group_states_.size()); ++i) {
++            const auto& gs = group_states_[i];
++            if (gs.owner == worker || gs.gen <= last_gen) continue;
++            if (gs.conflicts < min_c) { min_c = gs.conflicts; nc = 0; }
++            if (gs.conflicts == min_c && min_c < cur_conflicts) cand[nc++] = i;
++        }
++        if (nc == 0) return false;
++        const auto& pick = group_states_[cand[rng.index(nc)]];
++        out = pick.choice;
++        last_gen = pick.gen;
++        grouped_imports_.fetch_add(1, std::memory_order_relaxed);
++        return true;
++#else
++        (void)worker; (void)cur_conflicts; (void)out; (void)last_gen; (void)rng;
++        return false;
++#endif
++    }
++};
++
+@@ -211 +559 @@
+-    int vec_mode = 0; // 0: 8-bit 32B (d<=32), 1: 6-bit packed 32B (32<d<=40), 2: 8-bit 64B (40<d<=64)
++    int vec_mode = 0;
+@@ -216,0 +565 @@
++    std::vector<std::uint64_t> dead_mask;
+@@ -225 +573,0 @@
+-    // Grow one maximal independent set at a time, supporting permuted graphs.
+@@ -356,0 +705 @@
++        dead_mask.assign(cnt, 0ULL);
+@@ -380,0 +730,3 @@
++#if CAND_STRUCT_DETECT
++                    if (forb_in_h == full) dead_mask[g] |= std::uint64_t{1} << vg;
++#endif
+@@ -401,2 +752,0 @@
+-// In the complement, look for disjoint triangles whose three vertices each
+-// have one external neighbor in an independent core (e.g. Steiner triple systems).
+@@ -459,2 +808,0 @@
+-// Rank vertices by how few triangles they participate in relative to their
+-// neighbors' degrees. Hidden camouflaged cliques have anomalously low external overlap.
+@@ -491,2 +839,4 @@
+-    CliqueSearch(const Graph& graph, Clock::time_point deadline, std::uint64_t seed, Exchange* shared)
+-        : graph_(graph), rng_(seed), deadline_(deadline), shared_(shared),
++    CliqueSearch(const Graph& graph, Clock::time_point deadline, std::uint64_t seed,
++                 unsigned worker_id, Exchange* shared, SharedPool* pool, const StructInfo* sinfo)
++        : graph_(graph), rng_(seed), deadline_(deadline), worker_id_(worker_id),
++          shared_(shared), pool_(pool), sinfo_(sinfo),
+@@ -513 +863,2 @@
+-    void solve(unsigned profile, bool use_repair, bool long_search, bool fresh, double density,
++    void solve(unsigned profile, bool use_repair, bool repair_primary, bool long_search,
++               bool fresh, double density, std::int64_t m_comp_total,
+@@ -517 +867,0 @@
+-        // Group search may already have published a feasible partial assignment.
+@@ -520 +870 @@
+-            if (shared_) shared_->publish(1, best_);
++            publish_best();
+@@ -522,0 +873,9 @@
++#if CAND_ADAPTIVE_METHOD
++        const bool can_repair = graph_.n <= 4096 && m_comp_total <= 2500000 && density >= 0.35;
++        if (!can_repair || fresh) {
++            bit_pls(profile, fresh, deadline_, overlap, false);
++            return;
++        }
++        solve_adaptive(profile, use_repair, repair_primary, long_search, overlap);
++#else
++        (void)repair_primary; (void)m_comp_total;
+@@ -525 +884 @@
+-            bit_pls(profile, fresh, deadline_, overlap);
++            bit_pls(profile, fresh, deadline_, overlap, false);
+@@ -533 +892 @@
+-            if (Clock::now() < phase_end && bit_pls(profile, false, phase_end, overlap)) return;
++            if (Clock::now() < phase_end && bit_pls(profile, false, phase_end, overlap, false)) return;
+@@ -536 +895 @@
+-            if (shared_) shared_->adopt(static_cast<int>(best_.size()), best_);
++            adopt_incumbent(false);
+@@ -540 +899,2 @@
+-            repair_csr(profile, r_int);
++            RepairContext ctx;
++            run_repair(ctx, profile, r_int, deadline_, false);
+@@ -541,0 +902 @@
++#endif
+@@ -544,3 +904,0 @@
+-    // Incremental L1-resident pre-packed SIMD grouped min-conflicts search with exact-MVC extraction.
+-    // Maintains cost32[count][32] (<= 4KB in L1) incrementally via 2x-unrolled sequential vector streams,
+-    // making evaluate(g) O(1) and avoiding random cache misses.
+@@ -567 +924,0 @@
+-        // Compact 32B-strided table (4 KB for count<=128) for vec_mode<=1, 64B-strided for vec_mode==2.
+@@ -616,0 +974,29 @@
++        auto exact_cost_val = [&](int g, int b) -> int {
++            const int dg = deg[g];
++            const int* ng = nbr_ptr[g];
++            const std::uint64_t* frow = fb_ptr[g] + static_cast<std::size_t>(b) * dg;
++            int cnt = 0;
++            for (int j = 0; j < dg; ++j) {
++                const int ch = choice[ng[j]];
++                if (ch >= 0) cnt += static_cast<int>((frow[j] >> ch) & 1ULL);
++            }
++            return cnt;
++        };
++
++        auto read_cost_fast = [&](int g, int b) -> int {
++#if defined(__AVX2__)
++            if (vec_mode == 0) return static_cast<int>(cost32[g][b]);
++#if defined(__BMI2__)
++            if (vec_mode == 1) {
++                const auto* w64 = reinterpret_cast<const std::uint64_t*>(cost32[g]);
++                const int v = static_cast<int>((w64[b / 10] >> ((b % 10) * 6)) & 63ULL);
++                return (v >= 32) ? exact_cost_val(g, b) : v;
++            }
++#endif
++            return static_cast<int>(cost64[g][b]);
++#else
++            return exact_cost_val(g, b);
++#endif
++        };
++        (void)read_cost_fast;
++
+@@ -784 +1170 @@
+-                } else if (vec_mode == 1) {
++            } else if (vec_mode == 1) {
+@@ -915,0 +1302,16 @@
++        auto reset_to_assignment = [&](const std::vector<int>& target) {
++            std::memset(cost32, 0, sizeof(cost32));
++            std::memset(cost64, 0, sizeof(cost64));
++            std::fill(choice.begin(), choice.end(), -1);
++            std::fill(cdeg.begin(), cdeg.end(), 0);
++            std::fill(conf_mask.begin(), conf_mask.end(), 0);
++            for (int g = 0; g < count; ++g) std::fill(edge_slot[g].begin(), edge_slot[g].end(), -1);
++            conflicts.clear();
++            if (log_) std::fill(selected.begin(), selected.end(), 0);
++            for (int g = 0; g < count; ++g) {
++                const int val = target[g];
++                assign_fast(g, val, exact_cost_val(g, val));
++            }
++        };
++        (void)reset_to_assignment;
++
+@@ -921 +1323,6 @@
+-            const int pick = pick_nth_bit(mv.ties, rng_.index(__builtin_popcountll(mv.ties)));
++            std::uint64_t ties = mv.ties;
++#if CAND_STRUCT_DETECT
++            const std::uint64_t alive_ties = ties & ~groups.dead_mask[g];
++            if (alive_ties) ties = alive_ties;
++#endif
++            const int pick = pick_nth_bit(ties, rng_.index(__builtin_popcountll(ties)));
+@@ -925 +1331,0 @@
+-        // Exact MVC (for <= 24 conflicts) + re-augmenting clique extraction.
+@@ -1021 +1427 @@
+-                if (shared_) shared_->publish(static_cast<int>(best_.size()), best_);
++                publish_best();
+@@ -1024,0 +1431,16 @@
++#if CAND_CONFLICT_GROUPED
++        std::vector<std::uint32_t> group_heat(count, 0);
++        std::vector<std::uint64_t> val_tabu(static_cast<std::size_t>(count) * d, 0);
++        std::vector<int> conf_groups;
++        conf_groups.reserve(64);
++        std::vector<std::uint32_t> cg_mark(count, 0);
++        std::uint32_t cg_tick = 1;
++        std::uint64_t stall_steps = 0;
++        std::size_t best_conf_seen = conflicts.size();
++#endif
++#if CAND_PARALLEL_EXCHANGE
++        std::uint64_t imported_gen = 0;
++        std::vector<int> imported_choice;
++        std::uint64_t last_exchange_step = 0;
++#endif
++
+@@ -1032,0 +1455,4 @@
++#if CAND_PARALLEL_EXCHANGE
++                if (pool_ && conflicts.size() <= 24)
++                    pool_->publish_grouped(worker_id_, static_cast<int>(conflicts.size()), choice);
++#endif
+@@ -1047,2 +1473,39 @@
+-            if (__builtin_expect(conflicts.size() <= 2, 0)) {
+-                int cand_g[2];
++
++#if CAND_CONFLICT_GROUPED
++            if (conflicts.size() < best_conf_seen) {
++                best_conf_seen = conflicts.size();
++                stall_steps = 0;
++            } else {
++                ++stall_steps;
++            }
++#endif
++
++#if CAND_PARALLEL_EXCHANGE
++            if (pool_ && (step & 2047u) == 0 && step - last_exchange_step >= 4096u &&
++                conflicts.size() > 1) {
++                if (pool_->adopt_grouped(worker_id_, static_cast<int>(conflicts.size()),
++                                         imported_choice, imported_gen, rng_)) {
++                    reset_to_assignment(imported_choice);
++                    // Apply a small 2-group conflict-directed perturbation so workers diverge.
++                    for (int k = 0; k < 2 && !conflicts.empty(); ++k) {
++                        const auto ce = conflicts[rng_.index(static_cast<int>(conflicts.size()))];
++                        const int pg = rng_.index(2) ? ce.a : ce.b;
++                        Move mv = evaluate(pg);
++                        const int pick = pick_nth_bit(mv.ties, rng_.index(__builtin_popcountll(mv.ties)));
++                        assign_fast(pg, pick, mv.min_cost);
++                    }
++                    last = -1;
++                    last_exchange_step = step;
++#if CAND_CONFLICT_GROUPED
++                    stall_steps = 0;
++                    best_conf_seen = std::min(best_conf_seen, conflicts.size());
++#endif
++                    continue;
++                }
++            }
++#endif
++
++            // Exact 1- and 2-step zero-conflict rescue near completion.
++            const std::size_t rescue_lim = CAND_CONFLICT_GROUPED ? 3u : 2u;
++            if (__builtin_expect(conflicts.size() <= rescue_lim, 0)) {
++                int cand_g[4];
+@@ -1054,3 +1517,13 @@
+-                    const auto c0 = conflicts[0], c1 = conflicts[1];
+-                    if (c0.a == c1.a || c0.a == c1.b) cand_g[ncand++] = c0.a;
+-                    else if (c0.b == c1.a || c0.b == c1.b) cand_g[ncand++] = c0.b;
++                    const int csz = static_cast<int>(conflicts.size());
++                    for (const auto& ce : conflicts) {
++                        if (cdeg[ce.a] == csz) {
++                            bool dup = false;
++                            for (int i = 0; i < ncand; ++i) if (cand_g[i] == ce.a) dup = true;
++                            if (!dup && ncand < 4) cand_g[ncand++] = ce.a;
++                        }
++                        if (cdeg[ce.b] == csz) {
++                            bool dup = false;
++                            for (int i = 0; i < ncand; ++i) if (cand_g[i] == ce.b) dup = true;
++                            if (!dup && ncand < 4) cand_g[ncand++] = ce.b;
++                        }
++                    }
+@@ -1106,0 +1580,140 @@
++
++#if CAND_CONFLICT_GROUPED
++            // Conflict-directed grouped neighborhood when conflicts are small or stalled.
++            if (conflicts.size() <= 16) {
++                if (++cg_tick == 0) {
++                    std::fill(cg_mark.begin(), cg_mark.end(), 0);
++                    cg_tick = 1;
++                }
++                conf_groups.clear();
++                for (const auto& ce : conflicts) {
++                    if (cg_mark[ce.a] != cg_tick) { cg_mark[ce.a] = cg_tick; conf_groups.push_back(ce.a); }
++                    if (cg_mark[ce.b] != cg_tick) { cg_mark[ce.b] = cg_tick; conf_groups.push_back(ce.b); }
++                }
++
++                // 1. Scan all conflicted groups for a strictly improving 1-move.
++                Move best1{-1, 255, 0, 0};
++                int best1_cnt = 0;
++                for (int g : conf_groups) {
++                    if (g == last && conf_groups.size() > 1) continue;
++                    Move mv = evaluate(g);
++                    if (mv.delta < best1.delta) {
++                        best1 = mv;
++                        best1_cnt = 1;
++                    } else if (mv.delta < 0 && mv.delta == best1.delta) {
++                        if (age[g] < age[best1.group] || (age[g] == age[best1.group] && rng_.index(++best1_cnt) == 0))
++                            best1 = mv;
++                    }
++                }
++                if (best1.group >= 0 && best1.delta < 0) {
++                    const int old_v = choice[best1.group];
++                    const int pick = pick_nth_bit(best1.ties, rng_.index(__builtin_popcountll(best1.ties)));
++                    val_tabu[static_cast<std::size_t>(best1.group) * d + old_v] = step + 4;
++                    assign_fast(best1.group, pick, best1.min_cost);
++                    last = best1.group;
++                    age[last] = step;
++                    continue;
++                }
++
++                // 2. Conflict-directed 2-group coupled ejection neighborhood (when 1-moves stall).
++                const bool try_two = (conflicts.size() <= 10) || ((step & 3u) == 0);
++                if (try_two) {
++                    int best2_delta = 1; // strictly < 0 preferred, or 0 on deep plateau
++                    int best2_g = -1, best2_va = -1, best2_h = -1, best2_vh = -1;
++                    int best2_ties = 0;
++                    const int ncg = static_cast<int>(conf_groups.size());
++                    const int start_i = rng_.index(ncg);
++                    const int check_lim = std::min(ncg, 8);
++                    for (int ci = 0; ci < check_lim; ++ci) {
++                        const int g = conf_groups[(start_i + ci) % ncg];
++                        const int dg = deg[g];
++                        const int* ng = nbr_ptr[g];
++                        const std::uint64_t* fb = fb_ptr[g];
++                        const int old_v = choice[g];
++                        const std::uint64_t* old_row = fb + static_cast<std::size_t>(old_v) * dg;
++                        for (int va = 0; va < d; ++va) {
++                            if (va == old_v) continue;
++                            if (read_cost_fast(g, va) != 1) continue;
++                            const std::uint64_t* new_row = fb + static_cast<std::size_t>(va) * dg;
++                            int j_conf = -1;
++                            for (int j = 0; j < dg; ++j) {
++                                const int h = ng[j];
++                                if ((new_row[j] >> choice[h]) & 1ULL) { j_conf = j; break; }
++                            }
++                            if (j_conf < 0) continue;
++                            const int h = ng[j_conf];
++                            const std::uint64_t nm = new_row[j_conf];
++                            const std::uint64_t om = old_row[j_conf];
++                            const int old_gh = static_cast<int>((om >> choice[h]) & 1ULL);
++                            const int c_old = cdeg[g] + cdeg[h] - old_gh;
++                            for (int vh = 0; vh < d; ++vh) {
++                                if (vh == choice[h] || ((nm >> vh) & 1ULL)) continue;
++                                const int c_h_after = read_cost_fast(h, vh) - static_cast<int>((om >> vh) & 1ULL);
++                                const int delta2 = c_h_after - c_old;
++                                if (delta2 < 0) {
++                                    if (delta2 < best2_delta) {
++                                        best2_delta = delta2;
++                                        best2_g = g; best2_va = va; best2_h = h; best2_vh = vh;
++                                        best2_ties = 1;
++                                    } else if (delta2 == best2_delta && rng_.index(++best2_ties) == 0) {
++                                        best2_g = g; best2_va = va; best2_h = h; best2_vh = vh;
++                                    }
++                                } else if (delta2 == 0 && best2_delta > 0 &&
++                                           val_tabu[static_cast<std::size_t>(g) * d + va] <= step &&
++                                           val_tabu[static_cast<std::size_t>(h) * d + vh] <= step) {
++                                    best2_delta = 0;
++                                    best2_g = g; best2_va = va; best2_h = h; best2_vh = vh;
++                                    best2_ties = 1;
++                                }
++                            }
++                        }
++                        if (best2_delta < 0) break;
++                    }
++                    if (best2_g >= 0) {
++                        const int old_vg = choice[best2_g];
++                        const int old_vh = choice[best2_h];
++                        val_tabu[static_cast<std::size_t>(best2_g) * d + old_vg] = step + 6;
++                        val_tabu[static_cast<std::size_t>(best2_h) * d + old_vh] = step + 6;
++                        assign_fast(best2_g, best2_va, exact_cost_val(best2_g, best2_va));
++                        assign_fast(best2_h, best2_vh, exact_cost_val(best2_h, best2_vh));
++                        last = best2_h;
++                        age[best2_g] = step;
++                        age[best2_h] = step;
++                        continue;
++                    }
++                }
++
++                // 3. Conflict-directed localized kick on deep stall.
++                if (stall_steps >= 6144u) {
++                    stall_steps = 0;
++                    int hot_g = conf_groups[rng_.index(static_cast<int>(conf_groups.size()))];
++                    for (int g : conf_groups) {
++                        if (group_heat[g] > group_heat[hot_g]) hot_g = g;
++                    }
++                    const int old_v = choice[hot_g];
++                    Move mv = evaluate(hot_g);
++                    int pick = pick_nth_bit(mv.ties, rng_.index(__builtin_popcountll(mv.ties)));
++                    if (pick == old_v) pick = (old_v + 1 + rng_.index(d - 1)) % d;
++                    assign_fast(hot_g, pick, exact_cost_val(hot_g, pick));
++                    age[hot_g] = step;
++                    // Locally repair up to 2 newly conflicted neighbors of hot_g.
++                    int repaired = 0;
++                    const int dg = deg[hot_g];
++                    const int* ng = nbr_ptr[hot_g];
++                    for (int j = 0; j < dg && repaired < 2; ++j) {
++                        const int h = ng[j];
++                        if (cdeg[h] > 0) {
++                            Move mh = evaluate(h);
++                            const int ph = pick_nth_bit(mh.ties, rng_.index(__builtin_popcountll(mh.ties)));
++                            assign_fast(h, ph, mh.min_cost);
++                            age[h] = step;
++                            ++repaired;
++                        }
++                    }
++                    for (auto& gh : group_heat) gh >>= 1;
++                    last = hot_g;
++                    continue;
++                }
++            }
++#endif
++
+@@ -1108,0 +1722,4 @@
++#if CAND_CONFLICT_GROUPED
++            ++group_heat[a];
++            ++group_heat[b];
++#endif
+@@ -1118 +1735,14 @@
+-            const int pick = pick_nth_bit(mv.ties, rng_.index(__builtin_popcountll(mv.ties)));
++            std::uint64_t ties = mv.ties;
++#if CAND_CONFLICT_GROUPED
++            if (__builtin_popcountll(ties) > 1) {
++                std::uint64_t non_tabu = 0;
++                for (std::uint64_t m = ties; m; m &= m - 1) {
++                    const int val = __builtin_ctzll(m);
++                    if (val_tabu[static_cast<std::size_t>(mv.group) * d + val] <= step)
++                        non_tabu |= std::uint64_t{1} << val;
++                }
++                if (non_tabu) ties = non_tabu;
++            }
++            val_tabu[static_cast<std::size_t>(mv.group) * d + choice[mv.group]] = step + 3;
++#endif
++            const int pick = pick_nth_bit(ties, rng_.index(__builtin_popcountll(ties)));
+@@ -1125 +1754,0 @@
+-    // Steiner-triple core search (e.g. MANN_a27/45/81).
+@@ -1170 +1799 @@
+-            if (shared_) shared_->publish(static_cast<int>(best_.size()), best_);
++            publish_best();
+@@ -1179,0 +1809 @@
++    unsigned worker_id_;
+@@ -1180,0 +1811,2 @@
++    SharedPool* pool_;
++    const StructInfo* sinfo_;
+@@ -1200,0 +1833,27 @@
++    inline void publish_best() {
++        const int sz = static_cast<int>(best_.size());
++        if (shared_) shared_->publish(sz, best_);
++#if CAND_PARALLEL_EXCHANGE
++        if (pool_) pool_->publish_clique(worker_id_, best_);
++#endif
++#if CAND_STRUCT_DETECT
++        if (sinfo_ && sinfo_->color_ub > 0 && sz >= sinfo_->color_ub) {
++            if (shared_) shared_->mark_solved();
++        }
++#endif
++    }
++
++    inline bool adopt_incumbent(bool allow_same_size) {
++#if CAND_PARALLEL_EXCHANGE
++        if (pool_ && pool_->adopt_clique(worker_id_, static_cast<int>(best_.size()), best_, rng_, allow_same_size)) {
++            if (shared_) shared_->publish(static_cast<int>(best_.size()), best_);
++            return true;
++        }
++#else
++        (void)allow_same_size;
++#endif
++        if (shared_ && shared_->adopt(static_cast<int>(best_.size()), best_))
++            return true;
++        return false;
++    }
++
+@@ -1217 +1876 @@
+-            if (shared_) shared_->publish(static_cast<int>(best_.size()), best_);
++            publish_best();
+@@ -1377 +2036 @@
+-                 const std::vector<int>& overlap) {
++                 const std::vector<int>& overlap, bool seed_from_best) {
+@@ -1404 +2063,9 @@
+-        add_fast(profile == 0 ? rank_[0] : rng_.index(n));
++        if (seed_from_best && best_.size() > 1) {
++            for (int v : best_) add_fast(v);
++            if (clique_.size() > 2) {
++                const int drop_v = clique_[rng_.index(static_cast<int>(clique_.size()))];
++                remove_fast(drop_v);
++            }
++        } else {
++            add_fast(profile == 0 ? rank_[0] : rng_.index(n));
++        }
+@@ -1545,2 +2212,2 @@
+-            if (!fresh && shared_ && (optima & 63u) == 0 &&
+-                shared_->adopt(static_cast<int>(best_.size()), best_)) {
++            const bool can_exchange = !fresh;
++            if (can_exchange && (optima & 63u) == 0 && adopt_incumbent(false)) {
+@@ -1549 +2215,0 @@
+-                // Import and restart periods coincide. Grow the imported clique first.
+@@ -1597 +2262,0 @@
+-    // A maximum independent set in the complement is a maximum clique.
+@@ -1619 +2283,0 @@
+-        // Start with a maximal matching, then augment along alternating paths.
+@@ -1662 +2325,0 @@
+-                // Keep a feasible color class if the matching budget expires.
+@@ -1673,2 +2335,0 @@
+-        // By König's theorem, reachable left and unreachable right vertices
+-        // form a maximum independent set when no augmenting path remains.
+@@ -1678,4 +2339,2 @@
+-        if (shared_) {
+-            shared_->publish(static_cast<int>(best_.size()), best_);
+-            shared_->mark_solved();
+-        }
++        publish_best();
++        if (shared_) shared_->mark_solved();
+@@ -1685,24 +2344 @@
+-    // Flat-CSR weighted repair with merged bit-31 eff_cost, packed VState,
+-    // NuMVC adaptive weight forgetting, and Generalized Star Unweighted Aspiration.
+-    void repair_csr(unsigned profile, unsigned restart_interval) {
+-        const int n = graph_.n;
+-        std::vector<int> head(n + 1, 0);
+-        for (int u = 0; u < n; ++u) head[u + 1] = head[u] + (n - 1 - graph_.degree[u]);
+-        const int total_dir = head[n];
+-        const int m_comp = total_dir / 2;
+-
+-        if (m_comp == 0) {
+-            best_.resize(n);
+-            std::iota(best_.begin(), best_.end(), 0);
+-            if (shared_) {
+-                shared_->publish(n, best_);
+-                shared_->mark_solved();
+-            }
+-            return;
+-        }
+-
+-        std::vector<std::uint16_t> nbr_v(total_dir);
+-        std::vector<int> nbr_e(total_dir);
+-        std::vector<std::uint16_t> edge_u(m_comp), edge_v(m_comp);
+-        std::vector<int> edge_slot(m_comp, -1);
+-        std::vector<std::int32_t> weight(m_comp, 1);
++    struct VState { std::uint16_t uconf = 0; std::uint8_t selected = 0; std::uint8_t changed = 1; };
+@@ -1710,27 +2346,31 @@
+-        std::vector<int> cursor(head.begin(), head.begin() + n);
+-        int eid = 0;
+-        for (int u = 0; u < n; ++u) {
+-            if ((u & 63) == 0 && stopped()) return;
+-            const auto* row = graph_.neighbors(u);
+-            const int max_w = u >> 6;
+-            for (int w = 0; w <= max_w; ++w) {
+-                std::uint64_t bits = ~row[w];
+-                if (w == max_w) {
+-                    const int rem = u & 63;
+-                    bits &= rem ? ((std::uint64_t{1} << rem) - 1) : 0ULL;
+-                }
+-                while (bits) {
+-                    const int v = (w << 6) + __builtin_ctzll(bits);
+-                    bits &= bits - 1;
+-                    edge_u[eid] = static_cast<std::uint16_t>(u);
+-                    edge_v[eid] = static_cast<std::uint16_t>(v);
+-                    const int pu = cursor[u]++;
+-                    const int pv = cursor[v]++;
+-                    nbr_v[pu] = static_cast<std::uint16_t>(v);
+-                    nbr_e[pu] = eid;
+-                    nbr_v[pv] = static_cast<std::uint16_t>(u);
+-                    nbr_e[pv] = eid;
+-                    ++eid;
+-                }
+-            }
+-        }
++    struct RepairContext {
++        bool built = false;
++        bool solved = false;
++        bool sparse = false;
++        int m_comp = 0;
++        int blocks = 0;
++        std::uint64_t all_blocks = 0;
++        std::uint64_t dirty = 0;
++        std::uint32_t unch_mask = 0;
++        std::int32_t min_weight = 1;
++        std::int64_t threshold = 1;
++        std::int64_t delta_total_weight = 0;
++        std::int64_t ave_weight = 1;
++        int dropped = -1;
++        std::uint64_t iteration = 0;
++        std::uint64_t next_restart = 0;
++        std::uint64_t last_improve_iter = 0;
++        std::vector<int> head;
++        std::vector<std::uint16_t> nbr_v;
++        std::vector<int> nbr_e;
++        std::vector<std::uint16_t> edge_u, edge_v;
++        std::vector<int> edge_slot;
++        std::vector<std::int32_t> weight;
++        std::vector<std::uint32_t> eff_cost;
++        std::vector<VState> vst;
++        std::vector<std::uint32_t> age;
++        std::vector<unsigned char> sel_log;
++        std::vector<int> active;
++        std::vector<std::uint64_t> affected;
++        std::vector<std::uint32_t> block_min;
++    };
+@@ -1737,0 +2378,3 @@
++    bool run_repair(RepairContext& ctx, unsigned profile, unsigned restart_interval,
++                    Clock::time_point slice_end, bool sync_from_best) {
++        const int n = graph_.n;
+@@ -1741,29 +2383,0 @@
+-        const std::uint32_t unch_mask = (profile % 4 == 2) ? UNCH_BIT : 0u;
+-        struct VState { std::uint16_t uconf = 0; std::uint8_t selected = 0; std::uint8_t changed = 1; };
+-        std::vector<std::uint32_t> eff_cost(n, 0);
+-        std::vector<VState> vst(n);
+-        std::vector<std::uint32_t> age(n, 0);
+-        std::vector<unsigned char> sel_log(log_ ? n : 0, 0);
+-        std::vector<int> active;
+-        active.reserve(std::min(m_comp, 4096));
+-
+-        for (int v = 0; v < n; ++v) age[v] = static_cast<std::uint32_t>(rng_.index(n));
+-
+-        const bool sparse = n >= 512 && m_comp <= 6 * n;
+-        if (m_comp <= 6 * n && solve_bipartite(head, nbr_v)) return;
+-
+-        const int blocks = (n + 63) / 64;
+-        std::vector<std::uint64_t> affected;
+-        std::vector<std::uint32_t> block_min;
+-        const std::uint64_t all_blocks = (blocks >= 64) ? ~std::uint64_t{0} : ((std::uint64_t{1} << blocks) - 1);
+-        std::uint64_t dirty = all_blocks;
+-        if (sparse) {
+-            eff_cost.resize(blocks * 64, IN_BIT);
+-            block_min.assign(blocks, IN_BIT);
+-            affected.assign(n, 0);
+-            for (int v = 0; v < n; ++v) {
+-                affected[v] = std::uint64_t{1} << (v >> 6);
+-                for (int k = head[v], e = head[v + 1]; k < e; ++k)
+-                    affected[v] |= std::uint64_t{1} << (nbr_v[k] >> 6);
+-            }
+-        }
+@@ -1772,13 +2386,13 @@
+-            const std::uint8_t now_in = vst[u].selected ^ 1;
+-            vst[u].selected = now_in;
+-            vst[u].changed = 0;
+-            eff_cost[u] = (eff_cost[u] ^ IN_BIT) | unch_mask;
+-            if (sparse) dirty |= affected[u];
+-            age[u] = step;
+-            if (log_) sel_log[u] = now_in;
+-            const int begin = head[u], end = head[u + 1];
+-            const std::uint16_t* nv = nbr_v.data();
+-            const int* ne = nbr_e.data();
+-            const std::int32_t* wt = weight.data();
+-            std::uint32_t* ec = eff_cost.data();
+-            VState* vs = vst.data();
++            const std::uint8_t now_in = ctx.vst[u].selected ^ 1;
++            ctx.vst[u].selected = now_in;
++            ctx.vst[u].changed = 0;
++            ctx.eff_cost[u] = (ctx.eff_cost[u] ^ IN_BIT) | ctx.unch_mask;
++            if (ctx.sparse) ctx.dirty |= ctx.affected[u];
++            ctx.age[u] = step;
++            if (log_) ctx.sel_log[u] = now_in;
++            const int begin = ctx.head[u], end = ctx.head[u + 1];
++            const std::uint16_t* nv = ctx.nbr_v.data();
++            const int* ne = ctx.nbr_e.data();
++            const std::int32_t* wt = ctx.weight.data();
++            std::uint32_t* ec = ctx.eff_cost.data();
++            VState* vs = ctx.vst.data();
+@@ -1793,2 +2407,2 @@
+-                        edge_slot[id] = static_cast<int>(active.size());
+-                        active.push_back(id);
++                        ctx.edge_slot[id] = static_cast<int>(ctx.active.size());
++                        ctx.active.push_back(id);
+@@ -1805,6 +2419,6 @@
+-                        const int slot = edge_slot[id];
+-                        const int back = active.back();
+-                        active[slot] = back;
+-                        edge_slot[back] = slot;
+-                        active.pop_back();
+-                        edge_slot[id] = -1;
++                        const int slot = ctx.edge_slot[id];
++                        const int back = ctx.active.back();
++                        ctx.active[slot] = back;
++                        ctx.edge_slot[back] = slot;
++                        ctx.active.pop_back();
++                        ctx.edge_slot[id] = -1;
+@@ -1816,11 +2430,8 @@
+-        if (!sparse && best_.size() <= 2) {
+-            std::vector<int> order(n);
+-            std::iota(order.begin(), order.end(), 0);
+-            if (profile % 4 == 2) {
+-                for (int i = n - 1; i > 0; --i) std::swap(order[i], order[rng_.index(i + 1)]);
+-            } else {
+-                std::sort(order.begin(), order.end(), [&](int a, int b) {
+-                    const int da = graph_.degree[a], db = graph_.degree[b];
+-                    if (da != db) return da > db;
+-                    return age[a] < age[b];
+-                });
++        const bool has_dom = CAND_STRUCT_DETECT && sinfo_ && !sinfo_->dominated.empty();
++        auto apply_dominated_mask = [&]() {
++#if CAND_STRUCT_DETECT
++            if (!has_dom) return;
++            for (int v = 0; v < n; ++v) {
++                if (sinfo_->dominated[v] && !ctx.vst[v].selected) {
++                    ctx.eff_cost[v] |= IN_BIT;
++                }
+@@ -1828,5 +2439,51 @@
+-            best_.clear();
+-            for (int v : order) {
+-                if (vst[v].uconf == 0) {
+-                    flip(v, 0);
+-                    best_.push_back(v);
++            if (ctx.sparse) ctx.dirty = ctx.all_blocks;
++#endif
++        };
++
++        if (!ctx.built) {
++            ctx.head.assign(n + 1, 0);
++            for (int u = 0; u < n; ++u) ctx.head[u + 1] = ctx.head[u] + (n - 1 - graph_.degree[u]);
++            const int total_dir = ctx.head[n];
++            ctx.m_comp = total_dir / 2;
++
++            if (ctx.m_comp == 0) {
++                best_.resize(n);
++                std::iota(best_.begin(), best_.end(), 0);
++                publish_best();
++                if (shared_) shared_->mark_solved();
++                ctx.solved = true;
++                return true;
++            }
++
++            ctx.nbr_v.resize(total_dir);
++            ctx.nbr_e.resize(total_dir);
++            ctx.edge_u.resize(ctx.m_comp);
++            ctx.edge_v.resize(ctx.m_comp);
++            ctx.edge_slot.assign(ctx.m_comp, -1);
++            ctx.weight.assign(ctx.m_comp, 1);
++
++            std::vector<int> cursor(ctx.head.begin(), ctx.head.begin() + n);
++            int eid = 0;
++            for (int u = 0; u < n; ++u) {
++                if ((u & 63) == 0 && (stopped() || Clock::now() >= slice_end)) return false;
++                const auto* row = graph_.neighbors(u);
++                const int max_w = u >> 6;
++                for (int w = 0; w <= max_w; ++w) {
++                    std::uint64_t bits = ~row[w];
++                    if (w == max_w) {
++                        const int rem = u & 63;
++                        bits &= rem ? ((std::uint64_t{1} << rem) - 1) : 0ULL;
++                    }
++                    while (bits) {
++                        const int v = (w << 6) + __builtin_ctzll(bits);
++                        bits &= bits - 1;
++                        ctx.edge_u[eid] = static_cast<std::uint16_t>(u);
++                        ctx.edge_v[eid] = static_cast<std::uint16_t>(v);
++                        const int pu = cursor[u]++;
++                        const int pv = cursor[v]++;
++                        ctx.nbr_v[pu] = static_cast<std::uint16_t>(v);
++                        ctx.nbr_e[pu] = eid;
++                        ctx.nbr_v[pv] = static_cast<std::uint16_t>(u);
++                        ctx.nbr_e[pv] = eid;
++                        ++eid;
++                    }
+@@ -1835,8 +2491,0 @@
+-        } else {
+-            for (int u : best_) flip(u, 0);
+-        }
+-        if (shared_) shared_->publish(static_cast<int>(best_.size()), best_);
+-        if (static_cast<int>(best_.size()) == n) {
+-            if (shared_) shared_->mark_solved();
+-            return;
+-        }
+@@ -1844,4 +2493,13 @@
+-        const std::int32_t min_weight = (profile % 4 == 1) ? 0 : 1;
+-        const std::int64_t threshold = std::max(1, (profile % 4 == 2) ? (n / 3) : (n / 2));
+-        std::int64_t delta_total_weight = 0;
+-        std::int64_t ave_weight = 1;
++            ctx.unch_mask = (profile % 4 == 2) ? UNCH_BIT : 0u;
++            ctx.eff_cost.assign(n, 0);
++            ctx.vst.assign(n, VState{});
++            ctx.age.assign(n, 0);
++            if (log_) ctx.sel_log.assign(n, 0);
++            ctx.active.reserve(std::min(ctx.m_comp, 4096));
++            for (int v = 0; v < n; ++v) ctx.age[v] = static_cast<std::uint32_t>(rng_.index(n));
++
++            ctx.sparse = n >= 512 && ctx.m_comp <= 6 * n;
++            if (ctx.m_comp <= 6 * n && solve_bipartite(ctx.head, ctx.nbr_v)) {
++                ctx.solved = true;
++                return true;
++            }
+@@ -1849,2 +2507,61 @@
+-        int dropped = -1;
+-        std::uint64_t next_restart = static_cast<std::uint64_t>(n) + restart_interval;
++            ctx.blocks = (n + 63) / 64;
++            ctx.all_blocks = (ctx.blocks >= 64) ? ~std::uint64_t{0} : ((std::uint64_t{1} << ctx.blocks) - 1);
++            ctx.dirty = ctx.all_blocks;
++            if (ctx.sparse) {
++                ctx.eff_cost.resize(ctx.blocks * 64, IN_BIT);
++                ctx.block_min.assign(ctx.blocks, IN_BIT);
++                ctx.affected.assign(n, 0);
++                for (int v = 0; v < n; ++v) {
++                    ctx.affected[v] = std::uint64_t{1} << (v >> 6);
++                    for (int k = ctx.head[v], e = ctx.head[v + 1]; k < e; ++k)
++                        ctx.affected[v] |= std::uint64_t{1} << (ctx.nbr_v[k] >> 6);
++                }
++            }
++
++            if (!ctx.sparse && best_.size() <= 2) {
++                std::vector<int> order(n);
++                std::iota(order.begin(), order.end(), 0);
++                if (profile % 4 == 2) {
++                    for (int i = n - 1; i > 0; --i) std::swap(order[i], order[rng_.index(i + 1)]);
++                } else {
++                    std::sort(order.begin(), order.end(), [&](int a, int b) {
++                        const int da = graph_.degree[a], db = graph_.degree[b];
++                        if (da != db) return da > db;
++                        return ctx.age[a] < ctx.age[b];
++                    });
++                }
++                best_.clear();
++                for (int v : order) {
++                    if (has_dom && sinfo_->dominated[v]) continue;
++                    if (ctx.vst[v].uconf == 0) {
++                        flip(v, 0);
++                        best_.push_back(v);
++                    }
++                }
++            } else {
++                for (int u : best_) flip(u, 0);
++            }
++            apply_dominated_mask();
++            publish_best();
++            if (static_cast<int>(best_.size()) == n) {
++                if (shared_) shared_->mark_solved();
++                ctx.solved = true;
++                return true;
++            }
++
++            ctx.min_weight = (profile % 4 == 1) ? 0 : 1;
++            ctx.threshold = std::max(1, (profile % 4 == 2) ? (n / 3) : (n / 2));
++            ctx.delta_total_weight = 0;
++            ctx.ave_weight = 1;
++            ctx.dropped = -1;
++            ctx.iteration = static_cast<std::uint64_t>(n);
++            ctx.next_restart = ctx.iteration + restart_interval;
++            ctx.last_improve_iter = ctx.iteration;
++            ctx.built = true;
++        } else if (sync_from_best) {
++            const auto step = static_cast<std::uint32_t>(ctx.iteration);
++            for (int v = 0; v < n; ++v) if (ctx.vst[v].selected) flip(v, step);
++            for (int v : best_) flip(v, step);
++            apply_dominated_mask();
++            ctx.dropped = -1;
++        }
+@@ -1855,4 +2572,5 @@
+-            for (int k = head[center], e = head[center + 1]; k < e; ++k) {
+-                const int w = nbr_v[k];
+-                if (w != forbid && !vst[w].selected && vst[w].uconf == 1 && (age[w] < best_age || best_w < 0)) {
+-                    best_age = age[w];
++            for (int k = ctx.head[center], e = ctx.head[center + 1]; k < e; ++k) {
++                const int w = ctx.nbr_v[k];
++                if (w != forbid && !ctx.vst[w].selected && ctx.vst[w].uconf == 1 &&
++                    (!has_dom || !sinfo_->dominated[w]) && (ctx.age[w] < best_age || best_w < 0)) {
++                    best_age = ctx.age[w];
+@@ -1865 +2583,24 @@
+-        for (std::uint64_t iteration = n; ; ++iteration) {
++        auto pick_restart_kick = [&]() -> int {
++#if CAND_PARALLEL_EXCHANGE
++            if (pool_ && rng_.index(2) == 0) {
++                int best_v = -1;
++                std::uint32_t best_f = 0;
++                for (int t = 0; t < 24; ++t) {
++                    const int v = rng_.index(n);
++                    if (ctx.vst[v].selected || (has_dom && sinfo_->dominated[v])) continue;
++                    const std::uint32_t f = pool_->vertex_freq(v);
++                    if (f > best_f || best_v < 0) { best_f = f; best_v = v; }
++                }
++                if (best_v >= 0) return best_v;
++            }
++#endif
++            int extra = rng_.index(n);
++            for (int t = 0; t < n; ++t) {
++                const int v = (extra + t) % n;
++                if (!ctx.vst[v].selected && (!has_dom || !sinfo_->dominated[v])) return v;
++            }
++            return -1;
++        };
++
++        for (; ; ++ctx.iteration) {
++            const std::uint64_t iteration = ctx.iteration;
+@@ -1867 +2608 @@
+-            const bool expand = active.empty();
++            const bool expand = ctx.active.empty();
+@@ -1870,2 +2611,7 @@
+-                    best_.clear();
+-                    for (int v = 0; v < n; ++v) if (vst[v].selected) best_.push_back(v);
++                    std::vector<int> cur_clq;
++                    cur_clq.reserve(n);
++                    for (int v = 0; v < n; ++v) if (ctx.vst[v].selected) cur_clq.push_back(v);
++                    if (cur_clq.size() > best_.size()) {
++                        best_ = std::move(cur_clq);
++                        ctx.last_improve_iter = iteration;
++                    }
+@@ -1873,2 +2619,2 @@
+-                if (shared_) shared_->publish(static_cast<int>(best_.size()), best_);
+-                if (static_cast<int>(best_.size()) == n) {
++                publish_best();
++                if (static_cast<int>(best_.size()) == n || (shared_ && shared_->is_solved())) {
+@@ -1876 +2622,2 @@
+-                    return;
++                    ctx.solved = true;
++                    return true;
+@@ -1878,2 +2625,2 @@
+-                dropped = -1;
+-                next_restart = iteration + restart_interval;
++                ctx.dropped = -1;
++                ctx.next_restart = iteration + restart_interval;
+@@ -1882 +2629 @@
+-                if (shared_ && shared_->is_solved()) break;
++                if (shared_ && shared_->is_solved()) return true;
+@@ -1884,2 +2631,2 @@
+-                if (tick >= deadline_) break;
+-                if (log_) log_->sample(tick, deadline_, "repair", sel_log);
++                if (tick >= slice_end) return false;
++                if (log_) log_->sample(tick, deadline_, "repair", ctx.sel_log);
+@@ -1887,6 +2634,14 @@
+-            if (shared_ && (step & 4095u) == 0 &&
+-                shared_->adopt(static_cast<int>(best_.size()), best_)) {
+-                for (int v = 0; v < n; ++v) if (vst[v].selected) flip(v, step);
+-                for (int v : best_) flip(v, step);
+-                dropped = -1;
+-                continue;
++            if ((step & 4095u) == 0) {
++                const bool stalled = (iteration - ctx.last_improve_iter) >= 16384u;
++                if (adopt_incumbent(stalled)) {
++                    for (int v = 0; v < n; ++v) if (ctx.vst[v].selected) flip(v, step);
++                    for (int v : best_) flip(v, step);
++                    if (stalled) {
++                        const int kick = pick_restart_kick();
++                        if (kick >= 0) flip(kick, step);
++                    }
++                    apply_dominated_mask();
++                    ctx.dropped = -1;
++                    ctx.last_improve_iter = iteration;
++                    continue;
++                }
+@@ -1894,2 +2649,2 @@
+-            if (!expand && restart_interval && iteration >= next_restart) {
+-                for (int v = 0; v < n; ++v) if (vst[v].selected) flip(v, step);
++            if (!expand && restart_interval && iteration >= ctx.next_restart) {
++                for (int v = 0; v < n; ++v) if (ctx.vst[v].selected) flip(v, step);
+@@ -1897,5 +2652,5 @@
+-                int extra = rng_.index(n);
+-                while (vst[extra].selected) extra = (extra + 1) % n;
+-                flip(extra, step);
+-                dropped = -1;
+-                next_restart = iteration + restart_interval;
++                const int extra = pick_restart_kick();
++                if (extra >= 0) flip(extra, step);
++                apply_dominated_mask();
++                ctx.dropped = -1;
++                ctx.next_restart = iteration + restart_interval;
+@@ -1905,5 +2660,4 @@
+-            // Generalized Star Unweighted Aspiration (active on denser complements).
+-            if (!expand && !sparse) {
+-                const int asz = static_cast<int>(active.size());
+-                const int cid0 = active[0];
+-                const int cu = edge_u[cid0], cv = edge_v[cid0];
++            if (!expand && !ctx.sparse) {
++                const int asz = static_cast<int>(ctx.active.size());
++                const int cid0 = ctx.active[0];
++                const int cu = ctx.edge_u[cid0], cv = ctx.edge_v[cid0];
+@@ -1911,2 +2665,2 @@
+-                if (vst[cu].uconf == asz) {
+-                    rescue_add = find_star_rescue(cu, dropped);
++                if (ctx.vst[cu].uconf == asz) {
++                    rescue_add = find_star_rescue(cu, ctx.dropped);
+@@ -1915,2 +2669,2 @@
+-                if (rescue_add < 0 && vst[cv].uconf == asz) {
+-                    rescue_add = find_star_rescue(cv, dropped);
++                if (rescue_add < 0 && ctx.vst[cv].uconf == asz) {
++                    rescue_add = find_star_rescue(cv, ctx.dropped);
+@@ -1922 +2676 @@
+-                    dropped = rescue_drop;
++                    ctx.dropped = rescue_drop;
+@@ -1925 +2679 @@
+-            } else if (expand && !sparse) {
++            } else if (expand && !ctx.sparse) {
+@@ -1929,2 +2683,4 @@
+-                    if (!vst[v].selected && vst[v].uconf == 0 && (age[v] < best_age || free_v < 0)) {
+-                        best_age = age[v];
++                    if (!ctx.vst[v].selected && ctx.vst[v].uconf == 0 &&
++                        (!has_dom || !sinfo_->dominated[v]) &&
++                        (ctx.age[v] < best_age || free_v < 0)) {
++                        best_age = ctx.age[v];
+@@ -1940,3 +2696,3 @@
+-            if (dropped >= 0) {
+-                eff_cost[dropped] |= IN_BIT;
+-                if (sparse) dirty |= std::uint64_t{1} << (dropped >> 6);
++            if (ctx.dropped >= 0) {
++                ctx.eff_cost[ctx.dropped] |= IN_BIT;
++                if (ctx.sparse) ctx.dirty |= std::uint64_t{1} << (ctx.dropped >> 6);
+@@ -1944 +2700 @@
+-            const std::uint32_t* ec = eff_cost.data();
++            const std::uint32_t* ec = ctx.eff_cost.data();
+@@ -1947,4 +2703,4 @@
+-            if (sparse) {
+-                while (dirty) {
+-                    const int blk = __builtin_ctzll(dirty);
+-                    dirty &= dirty - 1;
++            if (ctx.sparse) {
++                while (ctx.dirty) {
++                    const int blk = __builtin_ctzll(ctx.dirty);
++                    ctx.dirty &= ctx.dirty - 1;
+@@ -1955 +2711 @@
+-                    block_min[blk] = lm;
++                    ctx.block_min[blk] = lm;
+@@ -1957,2 +2713,2 @@
+-                for (int blk = 0; blk < blocks; ++blk)
+-                    if (block_min[blk] < min_c) min_c = block_min[blk];
++                for (int blk = 0; blk < ctx.blocks; ++blk)
++                    if (ctx.block_min[blk] < min_c) min_c = ctx.block_min[blk];
+@@ -1961,2 +2717,2 @@
+-                    for (int blk = 0; blk < blocks; ++blk) {
+-                        if (block_min[blk] != min_c) continue;
++                    for (int blk = 0; blk < ctx.blocks; ++blk) {
++                        if (ctx.block_min[blk] != min_c) continue;
+@@ -1967 +2723 @@
+-                                const std::uint32_t a = age[v];
++                                const std::uint32_t a = ctx.age[v];
+@@ -1976 +2732 @@
+-                if (dropped >= 0) dirty |= std::uint64_t{1} << (dropped >> 6);
++                if (ctx.dropped >= 0) ctx.dirty |= std::uint64_t{1} << (ctx.dropped >> 6);
+@@ -2003 +2759 @@
+-                            const std::uint32_t a = age[idx];
++                            const std::uint32_t a = ctx.age[idx];
+@@ -2009 +2765 @@
+-                            const std::uint32_t a = age[u];
++                            const std::uint32_t a = ctx.age[u];
+@@ -2023 +2779 @@
+-                            const std::uint32_t a = age[v];
++                            const std::uint32_t a = ctx.age[v];
+@@ -2033,2 +2789,3 @@
+-            if (dropped >= 0) eff_cost[dropped] &= ~IN_BIT;
+-            if (add_v < 0) return;
++            if (ctx.dropped >= 0 && (!has_dom || !sinfo_->dominated[ctx.dropped]))
++                ctx.eff_cost[ctx.dropped] &= ~IN_BIT;
++            if (add_v < 0) return false;
+@@ -2037 +2794 @@
+-            if (expand || active.empty()) continue;
++            if (expand || ctx.active.empty()) continue;
+@@ -2039,4 +2796,4 @@
+-            const int cid = active[rng_.index(static_cast<int>(active.size()))];
+-            const int u = edge_u[cid], v = edge_v[cid];
+-            if (!vst[u].changed) dropped = v;
+-            else if (!vst[v].changed) dropped = u;
++            const int cid = ctx.active[rng_.index(static_cast<int>(ctx.active.size()))];
++            const int u = ctx.edge_u[cid], v = ctx.edge_v[cid];
++            if (!ctx.vst[u].changed) ctx.dropped = v;
++            else if (!ctx.vst[v].changed) ctx.dropped = u;
+@@ -2044,19 +2801,22 @@
+-                const std::uint32_t cu = eff_cost[u] & COST_MASK;
+-                const std::uint32_t cv = eff_cost[v] & COST_MASK;
+-                if (cu != cv) dropped = cu > cv ? u : v;
+-                else dropped = age[u] < age[v] ? u : v;
+-            }
+-            flip(dropped, step);
+-
+-            for (int id : active) {
+-                ++weight[id];
+-                ++eff_cost[edge_u[id]];
+-                ++eff_cost[edge_v[id]];
+-                if (sparse) dirty |= (std::uint64_t{1} << (edge_u[id] >> 6)) | (std::uint64_t{1} << (edge_v[id] >> 6));
+-            }
+-
+-            delta_total_weight += static_cast<std::int64_t>(active.size());
+-            if (delta_total_weight >= m_comp) {
+-                ave_weight += delta_total_weight / m_comp;
+-                delta_total_weight %= m_comp;
+-                if (ave_weight >= threshold) {
++                const std::uint32_t cu = ctx.eff_cost[u] & COST_MASK;
++                const std::uint32_t cv = ctx.eff_cost[v] & COST_MASK;
++                if (cu != cv) ctx.dropped = cu > cv ? u : v;
++                else ctx.dropped = ctx.age[u] < ctx.age[v] ? u : v;
++            }
++            flip(ctx.dropped, step);
++
++            for (int id : ctx.active) {
++                ++ctx.weight[id];
++                ++ctx.eff_cost[ctx.edge_u[id]];
++                ++ctx.eff_cost[ctx.edge_v[id]];
++                if (ctx.sparse) {
++                    ctx.dirty |= (std::uint64_t{1} << (ctx.edge_u[id] >> 6)) |
++                                 (std::uint64_t{1} << (ctx.edge_v[id] >> 6));
++                }
++            }
++
++            ctx.delta_total_weight += static_cast<std::int64_t>(ctx.active.size());
++            if (ctx.delta_total_weight >= ctx.m_comp) {
++                ctx.ave_weight += ctx.delta_total_weight / ctx.m_comp;
++                ctx.delta_total_weight %= ctx.m_comp;
++                if (ctx.ave_weight >= ctx.threshold) {
+@@ -2064,3 +2824,3 @@
+-                    for (int id = 0; id < m_comp; ++id) {
+-                        const std::int32_t nw = std::max(min_weight, (weight[id] * 3) / 10);
+-                        weight[id] = nw;
++                    for (int id = 0; id < ctx.m_comp; ++id) {
++                        const std::int32_t nw = std::max(ctx.min_weight, (ctx.weight[id] * 3) / 10);
++                        ctx.weight[id] = nw;
+@@ -2069,6 +2829,10 @@
+-                    ave_weight = new_total / m_comp;
+-                    if (sparse) dirty = all_blocks;
+-                    for (int s = 0; s < n; ++s) eff_cost[s] = (vst[s].selected ? IN_BIT : 0u) | (vst[s].changed ? 0u : unch_mask);
+-                    const std::uint16_t* nv = nbr_v.data();
+-                    const int* ne = nbr_e.data();
+-                    const std::int32_t* wt = weight.data();
++                    ctx.ave_weight = new_total / ctx.m_comp;
++                    if (ctx.sparse) ctx.dirty = ctx.all_blocks;
++                    for (int s = 0; s < n; ++s) {
++                        const bool dom_s = has_dom && sinfo_->dominated[s] && !ctx.vst[s].selected;
++                        ctx.eff_cost[s] = ((ctx.vst[s].selected || dom_s) ? IN_BIT : 0u) |
++                                          (ctx.vst[s].changed ? 0u : ctx.unch_mask);
++                    }
++                    const std::uint16_t* nv = ctx.nbr_v.data();
++                    const int* ne = ctx.nbr_e.data();
++                    const std::int32_t* wt = ctx.weight.data();
+@@ -2076,3 +2840,3 @@
+-                        if (!vst[s].selected) continue;
+-                        for (int k = head[s], e = head[s + 1]; k < e; ++k)
+-                            eff_cost[nv[k]] += static_cast<std::uint32_t>(wt[ne[k]]);
++                        if (!ctx.vst[s].selected) continue;
++                        for (int k = ctx.head[s], e = ctx.head[s + 1]; k < e; ++k)
++                            ctx.eff_cost[nv[k]] += static_cast<std::uint32_t>(wt[ne[k]]);
+@@ -2083,0 +2848,100 @@
++
++#if CAND_ADAPTIVE_METHOD
++    void solve_adaptive(unsigned profile, bool use_repair, bool repair_primary,
++                        bool long_search, const std::vector<int>& overlap) {
++        RepairContext repair_ctx;
++        const unsigned r_int = long_search && (profile % 4 != 0)
++            ? (profile % 4 == 1 ? 65536u : 262144u)
++            : (profile % 4 == 2 ? 131072u : (profile % 4 == 1 ? 131072u : 0u));
++
++        // Arm 0 = bit_pls, Arm 1 = repair_csr.
++        int epochs[2] = {0, 0};
++        int arm_best[2] = {0, 0};
++        int stall[2] = {0, 0};
++        double reward[2] = {0.0, 0.0};
++        int repair_seen_best = 0;
++        int pls_seen_best = 0;
++
++        // Seed initial preference by static prior and worker role so both arms get probed early.
++        const bool prefer_repair = repair_primary || use_repair;
++        int next_arm = prefer_repair ? ((profile % 2 == 0) ? 1 : 0) : ((profile % 2 == 0) ? 0 : 1);
++        if (!overlap.empty() && profile % 2 == 0) next_arm = 0;
++
++        double slice_ms = 120.0;
++        for (int ep = 0; !stopped(); ++ep) {
++            const auto now = Clock::now();
++            const double rem_ms = std::chrono::duration<double, std::milli>(deadline_ - now).count();
++            if (rem_ms <= 2.0) break;
++
++            // Choose arm after initial probe.
++            int arm = next_arm;
++            if (ep > 0) {
++                const int gbest = pool_ ? std::max(pool_->global_best(), static_cast<int>(best_.size()))
++                                        : static_cast<int>(best_.size());
++                int eff_best[2] = {arm_best[0], arm_best[1]};
++                if (pool_) {
++                    eff_best[0] = std::max(eff_best[0], pool_->get_method_best(0));
++                    eff_best[1] = std::max(eff_best[1], pool_->get_method_best(1));
++                }
++                if (epochs[0] == 0 && eff_best[0] == 0 && rem_ms > 150.0) {
++                    arm = 0;
++                } else if (epochs[1] == 0 && eff_best[1] == 0 && rem_ms > 150.0) {
++                    arm = 1;
++                } else if (ep >= 4 && rng_.index(12) == 0) {
++                    arm = (eff_best[1] >= eff_best[0]) ? 0 : 1;
++                } else {
++                    const double log_t = std::log(static_cast<double>(ep + 2));
++                    double prio[2];
++                    for (int a = 0; a < 2; ++a) {
++                        const double ucb = 0.65 * std::sqrt(log_t / static_cast<double>(epochs[a] + 1));
++                        const double gap = static_cast<double>(std::max(0, gbest - eff_best[a]));
++                        const double lag_pen = 1.6 * gap + 0.35 * static_cast<double>(std::min(stall[a], 6));
++                        prio[a] = reward[a] + ucb - lag_pen;
++                    }
++                    arm = (prio[1] >= prio[0]) ? 1 : 0;
++                }
++            }
++
++            const bool is_probe = (epochs[arm] == 0);
++            const double dur_ms = is_probe
++                ? std::min(rem_ms, 140.0)
++                : std::min(rem_ms, std::min(slice_ms, std::max(140.0, rem_ms * 0.30)));
++            const auto slice_end = std::min(deadline_, now +
++                std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double, std::milli>(dur_ms)));
++
++            const int before_local = static_cast<int>(best_.size());
++            const int before_global = pool_ ? std::max(before_local, pool_->global_best()) : before_local;
++
++            if (arm == 0) {
++                const bool seed_best = (static_cast<int>(best_.size()) > pls_seen_best);
++                if (bit_pls(profile + static_cast<unsigned>(epochs[0]), false, slice_end, overlap, seed_best))
++                    return;
++                pls_seen_best = static_cast<int>(best_.size());
++            } else {
++                const bool sync_best = repair_ctx.built && (static_cast<int>(best_.size()) > repair_seen_best);
++                if (run_repair(repair_ctx, profile, r_int, slice_end, sync_best))
++                    return;
++                repair_seen_best = static_cast<int>(best_.size());
++            }
++
++            const int after_local = static_cast<int>(best_.size());
++            ++epochs[arm];
++            if (after_local > arm_best[arm]) {
++                arm_best[arm] = after_local;
++                stall[arm] = 0;
++            } else {
++                ++stall[arm];
++            }
++            if (pool_) pool_->note_method(arm, arm_best[arm]);
++
++            reward[arm] *= 0.72;
++            if (after_local > before_global) reward[arm] += 4.0;
++            else if (after_local > before_local) reward[arm] += 2.0;
++            else if (after_local >= before_global && after_local > 0) reward[arm] += 0.4;
++            else reward[arm] -= 0.4;
++
++            slice_ms = std::min(650.0, slice_ms * 1.28);
++            next_arm = arm;
++        }
++    }
++#endif
+@@ -2085,0 +2950,12 @@
++static bool verify_clique(const Graph& graph, const std::vector<int>& clq) {
++    for (std::size_t i = 0; i < clq.size(); ++i) {
++        const int u = clq[i];
++        if (u < 0 || u >= graph.n) return false;
++        for (std::size_t j = i + 1; j < clq.size(); ++j) {
++            const int v = clq[j];
++            if (u == v || !graph.adjacent(u, v)) return false;
++        }
++    }
++    return true;
++}
++
+@@ -2087 +2963,2 @@
+-    return solver_main(argc, argv, "CliqueFox (maximum clique heuristic)", "cliquefox", Mode::Auto,
++    return solver_main(argc, argv, "Candidate CliqueFox (experimental maximum clique heuristic)",
++                       "candidate", Mode::Auto,
+@@ -2095 +2972 @@
+-        const bool repair_primary = n <= 4096 && (
++        bool repair_primary = n <= 4096 && (
+@@ -2102,0 +2980 @@
++        StructInfo sinfo;
+@@ -2108,0 +2987,10 @@
++            if (!reduced) {
++                const auto now = Clock::now();
++                const auto struct_cut = now + std::min((deadline - now) / 10,
++                    std::chrono::duration_cast<Clock::duration>(std::chrono::milliseconds(40)));
++                sinfo.analyze(graph, stats.density, m_comp_total, groups.width > 0, struct_cut);
++                if (sinfo.structured_dense) {
++                    repair_primary = true;
++                    hybrid_dense = false;
++                }
++            }
+@@ -2123,0 +3012,12 @@
++            std::cerr << "switches=adapt:" << CAND_ADAPTIVE_METHOD
++                      << ",cgroup:" << CAND_CONFLICT_GROUPED
++                      << ",xchg:" << CAND_PARALLEL_EXCHANGE
++                      << ",struct:" << CAND_STRUCT_DETECT;
++#if CAND_STRUCT_DETECT
++            if (sinfo.color_ub > 0 || sinfo.dominated_count > 0 || sinfo.comp_tri_ratio != 1.0) {
++                std::cerr << " comp_tri=" << sinfo.comp_tri_ratio
++                          << " color_ub=" << sinfo.color_ub
++                          << " dom=" << sinfo.dominated_count;
++            }
++#endif
++            std::cerr << '\n';
+@@ -2124,0 +3025,3 @@
++
++        SharedPool pool(n);
++        SharedPool* pool_ptr = (CAND_PARALLEL_EXCHANGE && opts.threads > 1) ? &pool : nullptr;
+@@ -2126 +3029 @@
+-            CliqueSearch search(graph, deadline, opts.seed + index, shared);
++            CliqueSearch search(graph, deadline, opts.seed + index, index, shared, (opts.mode == Mode::Fresh || (automatic && !groups.width && index > 0 && index + 1 == opts.threads)) ? nullptr : pool_ptr, &sinfo);
+@@ -2132 +3034,0 @@
+-                // In a two-worker auto portfolio the second worker only runs swaps.
+@@ -2136 +3038 @@
+-                             long_search, fresh, stats.density, overlap);
++                             repair_primary, long_search, fresh, stats.density, m_comp_total, overlap);
+@@ -2139,0 +3042,4 @@
++        if (pool_ptr) {
++            std::cerr << "pool_clique_imports=" << pool.clique_imports_.load()
++                      << " pool_grouped_imports=" << pool.grouped_imports_.load() << '\n';
++        }
+@@ -2140,0 +3047,3 @@
++        if (!verify_clique(graph, answer)) {
++            throw std::runtime_error("internal feasibility check failed");
++        }

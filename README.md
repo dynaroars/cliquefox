@@ -6,6 +6,11 @@ Open `docs/index.html` directly or serve `docs/` as a static site.
 The results page compares CliqueFox, NuMVC, FastWClq, and AMC on NPBench graphs.
 Open a graph on the results page to inspect the five seeds, reference status, and original data source.
 
+## CliqueFox paper
+
+[Structure-Aware Local Search for Maximum Clique](paper/cliquefox.pdf) describes the search procedures and the paired audit of the two solver revisions.
+See the [Typst source](paper/) and [follow-up experiments](bench/FRONTIER.md).
+
 ## Survey draft
 
 [The Maximum Clique Problem](survey/survey.pdf) reviews algorithms, benchmark collections, competitions, and the evidence behind published results.

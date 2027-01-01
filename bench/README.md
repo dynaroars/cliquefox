@@ -1,6 +1,7 @@
 # Updating the CliqueFox results
 
-The website in [docs](../docs/) works offline.
+The [static pages](../docs/) use the shared stylesheet at [ROARS](https://roars.dev/files/org.css).
+See the [follow-up protocol](FRONTIER.md) for the 30-seed experiments and convergence plots.
 The exporter generates `results.html` from the two verified CSV tables.
 The [trial CSV](../docs/trials.csv) preserves the vertex IDs for all four solvers and the separate full-stage AMC comparison.
 

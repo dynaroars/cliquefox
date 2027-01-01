@@ -3,7 +3,7 @@
 [Read the draft](survey.pdf) · [Typst source](survey.typ) · [Bibliography](survey.bib)
 
 This narrative survey covers work through December 2026.
-It uses the 31 December 2026 [benchmark snapshot](../docs/index.html).
+It uses the original 31 December 2026 [benchmark snapshot](https://github.com/dynaroars/cliquefox/blob/e311c42/docs/index.html), where CliqueFox reached 81 of 121 targets.
 The survey distinguishes published comparisons of exact solvers from our measurements of four heuristics.
 
 ## Build the draft
@@ -36,10 +36,10 @@ It does not repeat the stochastic search that discovered the witness.
 
 | Section | Source | Interpretation |
 |---|---|---|
-| 15–16 | [Trials](../docs/trials.csv) and [medians](../docs/results.csv) | Use five seeds per graph and solver. Keep the 30 `native` AMC rows separate from the 2,420 timed rows. |
+| 15–16 | [Trials](https://github.com/dynaroars/cliquefox/blob/e311c42/docs/trials.csv) and [medians](https://github.com/dynaroars/cliquefox/blob/e311c42/docs/results.csv) | Use five seeds per graph and solver. Keep the 30 `native` AMC rows separate from the 2,420 timed rows. |
 | 16 | [Longer searches](https://github.com/dynaroars/npbench/blob/HEAD/reports/endurance.md) | The 30-minute comparison used two CPUs per method. |
-| 17 | [Selections](../docs/selection.csv) and [new seeds](../docs/repeat.csv) | A nonempty `holdout` identifies one of 93 held-out graphs. The repeat covers only the 12 disagreements. |
-| 18 | [Worker measurements](../docs/workers.csv) | Average the per-run `current` and `final` columns by mode. Each mode has 108 runs. |
+| 17 | [Selections](https://github.com/dynaroars/cliquefox/blob/e311c42/docs/selection.csv) and [new seeds](https://github.com/dynaroars/cliquefox/blob/e311c42/docs/repeat.csv) | A nonempty `holdout` identifies one of 93 held-out graphs. The repeat covers only the 12 disagreements. |
+| 18 | [Worker measurements](https://github.com/dynaroars/cliquefox/blob/e311c42/docs/workers.csv) | Average the per-run `current` and `final` columns by mode. Each mode has 108 runs. |
 
 The [benchmark guide](../bench/README.md) documents the builds and the witness checks.
 The Typst tables capture a dated experiment and do not change when the website is refreshed.

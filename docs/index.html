@@ -5,7 +5,7 @@
 <title>CliqueFox</title>
 <link rel="stylesheet" href="https://roars.dev/files/org.css">
 <h1>CliqueFox</h1>
-<p><a href="https://github.com/dynaroars/cliquefox">GitHub</a> <a href="https://roars.dev">ROARS</a></p>
+<p><a href="https://github.com/dynaroars/cliquefox">GitHub</a> · <a href="https://raw.githubusercontent.com/dynaroars/cliquefox/master/paper/cliquefox.pdf">Paper draft (PDF)</a> · <a href="https://roars.dev">ROARS</a></p>
 <p>CliqueFox searches for a large clique, a set of vertices in which every pair shares an edge.
 It reads a DIMACS graph and returns the vertex IDs in JSON.</p>
 <h2>Results</h2>
@@ -27,6 +27,10 @@ cliquefox/cliquefox graph.dimacs 10 42 --threads 4</pre>
 <h2>Experiments</h2>
 <p>In a <a href="audit.csv">separate comparison</a> against revision <code>e311c42</code>, CliqueFox found larger cliques in 124 of 363 paired trials, tied in 237 and lost two.
 On 12 fresh seeds per graph, the median rose from 74 to 75 on C2000.9 and fell from 56 to 55.5 on keller6.</p>
+<p>In five separate ten-second runs with one worker, CliqueFox found a clique of size 59 on keller6 every time.
+The median was 77 on C2000.9 and 97 on frb100-40.</p>
+<p><a href="convergence.svg">Convergence from 1 to 10 seconds</a> · <a href="convergence.csv">Improvement times</a> · <a href="traces.jsonl">Final cliques</a></p>
+<p><a href="https://github.com/dynaroars/cliquefox/blob/master/bench/FRONTIER.md">Follow-up experiments</a> · <a href="frontier.csv">30-seed results</a> · <a href="frontier.jsonl">Trial records and cliques</a></p>
 <p>Earlier builds · <a href="selection.csv">Solver selection</a> · <a href="repeat.csv">Repeat trials</a> · <a href="workers.csv">Worker overlap</a></p>
 <p><a href="https://github.com/dynaroars/cliquefox/tree/master/bench">Experiments and reproduction instructions</a> · <a href="https://github.com/dynaroars/cliquefox/tree/master/survey">Maximum clique survey</a> · <a href="https://npbench.roars.dev/">NPBench</a></p>
 </html>
