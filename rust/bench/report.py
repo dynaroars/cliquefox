@@ -92,13 +92,13 @@ def summary(threads, limit, name, pairs):
     delta = [y - x for (x, _), (y, _) in zip(cpp, rust)]
 
     def counts(results):
-        by_graph = defaultdict(int)
+        by_graph = defaultdict(list)
         for row, (_, t) in zip(a, results):
-            by_graph[row["graph"]] += int(t is not None)
+            by_graph[row["graph"]].append(t is not None)
         return (
-            sum(by_graph.values()),
-            sum(x > 0 for x in by_graph.values()),
-            sum(2 * x * len(by_graph) > len(results) for x in by_graph.values()),
+            sum(sum(hits) for hits in by_graph.values()),
+            sum(any(hits) for hits in by_graph.values()),
+            sum(2 * sum(hits) > len(hits) for hits in by_graph.values()),
         )
 
     c_hits, c_any, c_med = counts(cpp)
@@ -145,6 +145,17 @@ def main():
         pairs = [(data[g, s, "cpp"], data[g, s, "rust"]) for g in names for s in seeds]
         results.append(summary(threads, limit, "all", pairs))
         print(results[-1])
+        if threads == 1 and limit == 1:
+            for plan in sorted({a["plan"] for a, _ in pairs}):
+                subset = [(a, b) for a, b in pairs if a["plan"] == plan]
+                stats = summary(threads, limit, plan, subset)
+                print(
+                    plan,
+                    stats["pairs"],
+                    "pairs, mean ms (C++, Rust)",
+                    stats["cpp_mean_ms"],
+                    stats["rust_mean_ms"],
+                )
         for name in names:
             results.append(
                 summary(threads, limit, name, [(a, b) for a, b in pairs if a["graph"] == name])

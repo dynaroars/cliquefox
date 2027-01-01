@@ -1,0 +1,113 @@
+# CliqueFox in Rust
+
+This directory contains a standalone Rust implementation of the non-RL [C++ solver](../cliquefox) at `e233438`.
+It uses the Rust standard library and reads DIMACS graphs.
+The solver prints a clique with one-based vertex numbers as JSON.
+A clique gives a lower bound on the maximum size.
+
+## Run it
+
+From this directory, build for the local CPU and run with a one-second budget, seed 42 and four workers.
+
+```sh
+export RUSTFLAGS="-C target-cpu=native"
+cargo build --release
+target/release/cliquefox graph.dimacs 1 42 --threads 4 --trace
+```
+
+Omit `RUSTFLAGS` for a portable build.
+On x86-64 the native build uses AVX2 and BMI2 when available.
+The budget includes reading the graph and choosing a search method.
+Use `--trace` to record each larger clique and its elapsed time on standard error.
+Use `--diagnostics` for worker histories and samples.
+
+The default mode chooses among bitset local search, weighted repair on the complement, grouped search and search on triples.
+Workers use consecutive seeds starting at the specified seed.
+The other modes are `independent`, `cooperative`, `adaptive` and `fresh`.
+
+## Check the port
+
+```sh
+make test
+RUSTFLAGS="" make test
+python3 bench/small.py
+python3 bench/replay.py
+```
+
+Each build runs seven Rust tests and the [19 CLI tests](../cliquefox/test_cliquefox.py) shared with C++.
+[Enumeration](bench/small.py) checks every labeled graph on five vertices and all 512 ways to remove edges between two disjoint triples in a complete graph on 12 vertices.
+The six remaining vertices are universal, so we can check the optimum by enumerating subsets of the first six vertices.
+This second family exercises matching on the complement.
+
+The replay and timing scripts expect the graphs in a sibling checkout of `npbench` under `build/graphs`.
+Set `GRAPHS` to use another directory.
+
+[Replay](bench/replay.py) instruments temporary copies of both solvers and runs one worker on all 121 graphs with seeds 720001 and 720002.
+It limits each search to 64 swap iterations, 4,096 repair steps, 8,192 grouped steps or 2,048 triple steps.
+Early exits and a 15-second time limit still apply.
+The [242 comparisons](bench/replay.csv) check the selected method, a 64-bit fingerprint of the ordered vertex changes, the final generator state, every improving clique and the final result.
+The order of equal scores matters because it changes which vertex a random choice selects.
+The port follows the tie order observed with GCC on this suite.
+Parallel workers and time limits can change the search path.
+
+## Results on Taco
+
+We count a hit when a trace first reaches the target in [results.csv](../docs/results.csv) within the time limit.
+The 121 targets include 73 proven optima, 40 author-reported optima and eight lower bounds.
+We report mean time to target, charging each miss the full budget.
+The median ratio uses only pairs in which both solvers reached the target and divides Rust time by C++ time for each pair.
+
+We ran five seeds on all graphs at one second with one worker.
+For the other two settings, we used the same 16 graphs, with four seeds at one second and one seed at ten seconds.
+All times include trace output up to the first hit.
+Each pair uses the same graph, seed, worker count and budget.
+
+We verified 29,045 improving cliques in the final [1,370 trials](bench/timed.jsonl.gz).
+The [summary](bench/summary.csv) gives the counts and times for each graph.
+
+| Workers | Seconds | Pairs | C++ hits | Rust hits | C++ mean (ms) | Rust mean (ms) | Median Rust/C++ |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | 605 | 525 | 525 | 184.7 | 187.3 | 0.860 |
+| 4 | 1 | 64 | 33 | 33 | 569.2 | 572.5 | 0.876 |
+| 1 | 10 | 16 | 9 | 9 | 5,496.9 | 5,483.9 | 0.956 |
+
+With one worker and one second, both solvers reached the same 525 targets across 605 pairs.
+They hit a target at least once on 109 of 121 graphs and on at least three seeds on 107 graphs.
+Rust reached the target first in 411 of the 525 pairs, with a median time ratio of 0.860.
+The two solvers returned equal clique sizes at the cutoff in 600 pairs.
+C++ found larger cliques in the remaining five.
+
+Grouped search accounts for most of the difference in mean time.
+Across the 210 pairs that used it, C++ averaged 426.8 ms and Rust averaged 436.5 ms.
+On the 195 pairs that used bitset local search, C++ averaged 26.7 ms and Rust averaged 25.3 ms.
+
+The one-second, single-worker median ratio went from 1.221 in the [initial port](bench/initial/summary.csv) to 1.094 with [buffered input and trace output](bench/buffered/summary.csv) and 0.856 after [faster edge parsing](bench/decimal/summary.csv).
+The final build also vectorizes the minimum-cost scan in weighted repair.
+Each round used the same seeds and reran the C++ baseline, so these comparisons measure tuning on this suite.
+
+## Reproduce the timing comparison
+
+Taco has an Intel Core i9-12900KF with eight performance cores and eight efficiency cores.
+We used GCC 14.2.0 with `-O3 -march=native -std=c++23` and Rust 1.101.0 with the release profile and `-C target-cpu=native`.
+The [runner](bench/run.py) pins each pair to the same cores, varies the order of the two solvers and runs other pairs on disjoint cores.
+The CPU numbers in the script are specific to Taco.
+
+To check archived results, run the following commands.
+The verifier checks the graph hashes, the trial schedule, every pair of vertices in every logged clique, the final answers and the summaries.
+
+```sh
+python3 bench/report.py
+for run in initial buffered decimal; do
+    BENCH_DIR=bench/$run python3 bench/report.py
+done
+```
+
+To repeat the measurements on Taco, choose an empty directory for the new results.
+
+```sh
+make -C ../cliquefox
+RUSTFLAGS="-C target-cpu=native" cargo build --release
+export BENCH_DIR="$(mktemp -d)"
+python3 bench/run.py
+python3 bench/report.py
+```

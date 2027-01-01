@@ -22,6 +22,8 @@ The [source and reproduction notes](survey/) include an independent check of the
 
 ## [CliqueFox](cliquefox/)
 
+The [Rust port](rust/) includes build instructions and paired comparisons with C++.
+
 CliqueFox searches for a maximum clique.
 It reads an ASCII DIMACS graph and returns a feasible clique in JSON.
 The output reports a heuristic result even when the solver can establish optimality.
