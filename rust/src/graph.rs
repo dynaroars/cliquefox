@@ -96,8 +96,8 @@ impl Graph {
             used += n;
             let end = if n == 0 {
                 used
-            } else if let Some(i) = buf[..used].iter().rposition(|&b| b == b'\n') {
-                i + 1
+            } else if let Some(i) = buf[used - n..used].iter().rposition(|&b| b == b'\n') {
+                used - n + i + 1
             } else {
                 continue;
             };
@@ -152,13 +152,20 @@ impl Graph {
                 }
                 b'e' => {
                     let g = result.as_mut().ok_or("invalid DIMACS edge")?;
-                    let u = number(&mut data)?.wrapping_sub(1);
-                    let v = number(&mut data)?.wrapping_sub(1);
-                    if u >= g.n || v >= g.n {
-                        return Err("invalid DIMACS edge");
+                    loop {
+                        let u = number(&mut data)?.wrapping_sub(1);
+                        let v = number(&mut data)?.wrapping_sub(1);
+                        if u >= g.n || v >= g.n {
+                            return Err("invalid DIMACS edge");
+                        }
+                        g.add(u, v);
+                        *count += 1;
+                        // Consecutive edge records share the same graph.
+                        if !matches!(data, [b'\n', b'e', b' ', ..]) {
+                            break;
+                        }
+                        data = &data[2..];
                     }
-                    g.add(u, v);
-                    *count += 1;
                     "invalid DIMACS edge"
                 }
                 _ => return Err("unexpected DIMACS record"),
@@ -206,6 +213,23 @@ fn horizontal(data: &mut &[u8]) {
 }
 #[inline]
 fn number(data: &mut &[u8]) -> Result<usize, &'static str> {
+    // Most edges use a single space and at most four digits per vertex.
+    if let [b' ', rest @ ..] = *data
+        && rest.len() >= 5
+    {
+        let mut x = 0;
+        for i in 0..=4 {
+            let d = rest[i].wrapping_sub(b'0');
+            if d > 9 {
+                if i != 0 && rest[i] <= b' ' {
+                    *data = &rest[i..];
+                    return Ok(x);
+                }
+                break;
+            }
+            x = x * 10 + d as usize;
+        }
+    }
     horizontal(data);
     if data.first() == Some(&b'+') {
         *data = &data[1..]
@@ -289,6 +313,30 @@ mod tests {
         }
         let input = format!("c {}\np edge 1 0", "x".repeat(150000));
         assert_eq!(Graph::read(input.as_bytes()).unwrap().n, 1);
+    }
+
+    #[test]
+    fn consecutive_edges_and_integer_boundaries() {
+        for (digits, expected) in [
+            ("1", 1),
+            ("001", 1),
+            ("9999", 9999),
+            ("10000", 10000),
+            ("+84", 84),
+            ("2147483647", i32::MAX as usize),
+        ] {
+            let input = format!(" {digits} 42\n");
+            let mut data = input.as_bytes();
+            assert_eq!(number(&mut data), Ok(expected));
+            assert_eq!(data, b" 42\n");
+        }
+        let input = b"p edge 4 4\ne 1 2\ne 2 3\ne 3 4\nc test\ne 4 1";
+        let g = Graph::read(&input[..]).unwrap();
+        assert_eq!(g.degree, [2, 2, 2, 2]);
+        for bad in ["e 1x 2", "e 1 2x", "e 0 1", "e 1 2 3", "e 2147483648 1"] {
+            let input = format!("p edge 2 2\ne 1 2\n{bad}\n");
+            assert!(Graph::read(input.as_bytes()).is_err());
+        }
     }
 
     #[test]
