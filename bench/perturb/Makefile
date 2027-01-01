@@ -19,3 +19,8 @@ test: test_policy
 
 test_policy: test_policy.cpp $(src)/cliquefox.cpp $(src)/parallel.hpp policy.hpp
 	$(CXX) $(CXXFLAGS) $< -o $@
+
+.PHONY: sweep
+sweep: baseline random every8 every32 every128 every512
+every%: $(src)/cliquefox.cpp $(src)/parallel.hpp policy.hpp
+	$(CXX) $(CXXFLAGS) -DPOLICY=6 -DPERIOD=$* $< -o $@

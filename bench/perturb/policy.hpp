@@ -32,6 +32,9 @@ struct Perturb {
             improved = step;
             best = size;
         }
+#ifdef PERIOD
+        return;
+#endif
         if (POLICY == 4) return;
         if (!due) return;
         minimum = std::min(minimum, conflicts);
@@ -43,6 +46,10 @@ struct Perturb {
     }
 
     bool reverse(std::uint64_t step, int conflicts, bool recent, bool busier) {
+#ifdef PERIOD
+        static_assert(PERIOD > 0);
+        return step % PERIOD == 0 && step - improved >= 512;
+#endif
         if ((step & 63) || step - improved < 512) return false;
         initial = minimum = conflicts;
         due = step + 16;

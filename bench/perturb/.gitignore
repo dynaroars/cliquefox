@@ -9,3 +9,5 @@
 /confirm/raw/
 /test_policy
 /replication/
+/every[0-9]*
+/frequency/*/raw/
