@@ -16,11 +16,11 @@ def save(path, rows):
         writer.writerows(rows)
 
 
-def paired(rows):
+def paired(rows, bins, starts):
     data = {(r['graph'], int(r['seed']), r['solver']): r for r in rows}
-    if len(rows) != len(data) or len(rows) != len(NAMES)*len(FIRST)*10*len(BINS):
+    if len(rows) != len(data) or len(rows) != len(NAMES)*len(starts)*10*len(bins):
         raise ValueError('duplicate or missing trials')
-    for v in BINS:
+    for v in bins:
         if len({r['binary'] for r in rows if r['solver'] == v}) != 1:
             raise ValueError(v)
     for name in NAMES:
@@ -28,16 +28,17 @@ def paired(rows):
         edges = Edges(path)
         if digest(path) != HASH[name]:
             raise ValueError(name)
-        for phase, first in FIRST.items():
+        for phase, first in starts.items():
             for seed in range(first, first+10):
-                a, b = data[name, seed, 'baseline'], data[name, seed, 'guided']
-                if a['cpu'] != b['cpu'] or int(b['inference_us']) <= 0:
-                    raise ValueError((name, seed))
-                for r in (a, b):
-                    if r['phase'] != phase:
+                a = data[name, seed, 'baseline']
+                for solver in bins:
+                    r = data[name, seed, solver]
+                    if (r['phase'] != phase or r['cpu'] != a['cpu'] or
+                            (int(r['inference_us']) > 0) != (solver != 'baseline')):
                         raise ValueError(r)
                     check(r, edges)
-                yield a, b
+                    if solver != 'baseline':
+                        yield a, r
 
 
 def summary(pairs, name, phase):
@@ -51,20 +52,28 @@ def summary(pairs, name, phase):
                 total_gain=sum(gains), median_us=median(int(b['inference_us']) for a,b in runs))
 
 
-if __name__ == '__main__':
-    path = HERE/'trials.csv'
+def report(root, bins, starts):
+    path = root/'trials.csv'
     rows = []
-    for file in ([path] if path.exists() else sorted((HERE/'raw').glob('*.csv'))):
+    for file in ([path] if path.exists() else sorted((root/'raw').glob('*.csv'))):
         with file.open() as f:
             rows.extend(csv.DictReader(f))
     if not path.exists():
-        binaries = {k: digest(v) for k,v in BINS.items()}
+        binaries = {k: digest(v) for k,v in bins.items()}
         if any(r['binary'] != binaries[r['solver']] for r in rows):
             raise ValueError('changed binary')
-    pairs = list(paired(rows))
+    pairs = list(paired(rows, bins, starts))
     save(path, rows)
-    stats = [summary(pairs, name, 'all') for name in NAMES]
-    stats += [summary(pairs, 'all', phase) for phase in [*FIRST, 'all']]
-    save(HERE/'summary.csv', stats)
-    for row in stats[-3:]:
-        print(row)
+    for solver in bins:
+        if solver == 'baseline':
+            continue
+        subset = [(a,b) for a,b in pairs if b['solver'] == solver]
+        stats = [summary(subset, name, 'all') for name in NAMES]
+        stats += [summary(subset, 'all', phase) for phase in [*starts, 'all']]
+        save(root/('summary.csv' if solver == 'guided' else solver + '.csv'), stats)
+        for row in stats[-3:]:
+            print(solver, row)
+
+
+if __name__ == '__main__':
+    report(HERE, BINS, FIRST)
