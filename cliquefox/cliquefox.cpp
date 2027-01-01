@@ -216,10 +216,10 @@ struct Groups {
     std::vector<std::vector<std::uint64_t>> forb_bits;
     std::vector<std::uint8_t> vec_storage;
     std::size_t vec_align_base = 0;
-    std::vector<std::vector<std::size_t>> vec_offset;
+    std::vector<std::size_t> vec_offset;
 
-    const std::uint8_t* vec_ptr(int g, int j) const {
-        return vec_storage.data() + vec_align_base + vec_offset[g][j];
+    const std::uint8_t* vec_ptr(int g) const {
+        return vec_storage.data() + vec_align_base + vec_offset[g];
     }
 
     // Grow one maximal independent set at a time, supporting permuted graphs.
@@ -358,8 +358,7 @@ struct Groups {
         for (int g = 0; g < cnt; ++g) {
             const int dg = static_cast<int>(neighbors[g].size());
             forb_bits[g].assign(static_cast<std::size_t>(d) * dg, 0);
-            vec_offset[g].resize(1);
-            vec_offset[g][0] = total_bytes;
+            vec_offset[g] = total_bytes;
             total_bytes += static_cast<std::size_t>(d) * dg * stride;
         }
         vec_storage.assign(total_bytes + 64, 0);
@@ -369,7 +368,7 @@ struct Groups {
         for (int g = 0; g < cnt; ++g) {
             if (Clock::now() >= deadline) { width = 0; return; }
             const int dg = static_cast<int>(neighbors[g].size());
-            std::uint8_t* gbase = vec_storage.data() + vec_align_base + vec_offset[g][0];
+            std::uint8_t* gbase = vec_storage.data() + vec_align_base + vec_offset[g];
             for (int vg = 0; vg < d; ++vg) {
                 const int v_idx = g * d + vg;
                 std::uint8_t* vrow = gbase + static_cast<std::size_t>(vg) * dg * stride;
@@ -574,7 +573,7 @@ public:
             nbr_ptr[g] = groups.neighbors[g].data();
             rev_ptr[g] = groups.rev_index[g].data();
             fb_ptr[g] = groups.forb_bits[g].data();
-            ov_ptr[g] = groups.vec_ptr(g, 0);
+            ov_ptr[g] = groups.vec_ptr(g);
         }
 
         // Compact 32B-strided table (4 KB for count<=128) for vec_mode<=1, 64B-strided for vec_mode==2.
@@ -854,76 +853,45 @@ public:
                 }
             }
 #endif
-            if (new_cost > 0) {
+            if (new_cost == 0) return;
+            // Specialize the membership test while keeping one copy of the
+            // conflict list, degree and reverse-index updates.
+            auto add_conflicts = [&](auto incompatible) {
                 int added = 0;
-#if defined(__AVX2__)
-                if (vec_mode == 0) {
-                    for (int j = 0; j < dg; ++j) {
-                        const int h = ng[j];
-                        const int ch = choice[h];
-                        if (ch >= 0 && new_v[static_cast<std::size_t>(j) * 32 + ch]) {
-                            const int rk = rg[j];
-                            const int s = static_cast<int>(conflicts.size());
-                            conflicts.push_back({static_cast<std::uint16_t>(g), static_cast<std::uint16_t>(h),
-                                                 static_cast<std::uint16_t>(j), static_cast<std::uint16_t>(rk)});
-                            if (use_mask) {
-                                conf_mask[g] |= std::uint64_t{1} << j;
-                                conf_mask[h] |= std::uint64_t{1} << rk;
-                                edge_slot[g][j] = static_cast<std::int16_t>(s);
-                                edge_slot[h][rk] = static_cast<std::int16_t>(s);
-                            }
-                            ++cdeg[h];
-                            if (++added == new_cost) break;
-                        }
+                for (int j = 0; j < dg; ++j) {
+                    const int h = ng[j], ch = choice[h];
+                    if (ch < 0 || !incompatible(j, ch)) continue;
+                    const int rk = rg[j];
+                    const auto slot = static_cast<std::int16_t>(conflicts.size());
+                    conflicts.push_back({static_cast<std::uint16_t>(g), static_cast<std::uint16_t>(h),
+                                         static_cast<std::uint16_t>(j), static_cast<std::uint16_t>(rk)});
+                    if (use_mask) {
+                        conf_mask[g] |= std::uint64_t{1} << j;
+                        conf_mask[h] |= std::uint64_t{1} << rk;
+                        edge_slot[g][j] = edge_slot[h][rk] = slot;
                     }
-#if defined(__BMI2__)
-                } else if (vec_mode == 1) {
-                    for (int j = 0; j < dg; ++j) {
-                        const int h = ng[j];
-                        const int ch = choice[h];
-                        if (ch >= 0) {
-                            const auto* w64 = reinterpret_cast<const std::uint64_t*>(new_v + static_cast<std::size_t>(j) * 32);
-                            if (w64[lane_idx[ch]] & lane_bit[ch]) {
-                                const int rk = rg[j];
-                                const int s = static_cast<int>(conflicts.size());
-                                conflicts.push_back({static_cast<std::uint16_t>(g), static_cast<std::uint16_t>(h),
-                                                     static_cast<std::uint16_t>(j), static_cast<std::uint16_t>(rk)});
-                                if (use_mask) {
-                                    conf_mask[g] |= std::uint64_t{1} << j;
-                                    conf_mask[h] |= std::uint64_t{1} << rk;
-                                    edge_slot[g][j] = static_cast<std::int16_t>(s);
-                                    edge_slot[h][rk] = static_cast<std::int16_t>(s);
-                                }
-                                ++cdeg[h];
-                                if (++added == new_cost) break;
-                            }
-                        }
-                    }
-#endif
-                } else
-#endif
-                {
-                    const std::uint64_t* frow = fb_ptr[g] + static_cast<std::size_t>(new_val) * dg;
-                    for (int j = 0; j < dg; ++j) {
-                        const int h = ng[j];
-                        const int ch = choice[h];
-                        if (ch >= 0 && ((frow[j] >> ch) & 1ULL)) {
-                            const int rk = rg[j];
-                            const int s = static_cast<int>(conflicts.size());
-                            conflicts.push_back({static_cast<std::uint16_t>(g), static_cast<std::uint16_t>(h),
-                                                 static_cast<std::uint16_t>(j), static_cast<std::uint16_t>(rk)});
-                            if (use_mask) {
-                                conf_mask[g] |= std::uint64_t{1} << j;
-                                conf_mask[h] |= std::uint64_t{1} << rk;
-                                edge_slot[g][j] = static_cast<std::int16_t>(s);
-                                edge_slot[h][rk] = static_cast<std::int16_t>(s);
-                            }
-                            ++cdeg[h];
-                            if (++added == new_cost) break;
-                        }
-                    }
+                    ++cdeg[h];
+                    if (++added == new_cost) break;
                 }
+            };
+#if defined(__AVX2__)
+            if (vec_mode == 0) {
+                add_conflicts([&](int j, int ch) { return new_v[j * 32 + ch]; });
+                return;
             }
+#if defined(__BMI2__)
+            if (vec_mode == 1) {
+                add_conflicts([&](int j, int ch) {
+                    std::uint64_t lane;
+                    std::memcpy(&lane, new_v + j * 32 + lane_idx[ch] * sizeof(lane), sizeof(lane));
+                    return lane & lane_bit[ch];
+                });
+                return;
+            }
+#endif
+#endif
+            const auto* frow = fb_ptr[g] + static_cast<std::size_t>(new_val) * dg;
+            add_conflicts([&](int j, int ch) { return (frow[j] >> ch) & 1ULL; });
         };
 
         std::vector<int> order(count);
@@ -1254,32 +1222,17 @@ private:
         }
     }
 
-    inline int pick_random_from_bits(const std::uint64_t* mask) {
-        const int words = graph_.words;
+    template<class WordAt>
+    int pick_random_bit(WordAt word) {
         int total = 0;
-        for (int w = 0; w < words; ++w) total += __builtin_popcountll(mask[w]);
-        if (total == 0) return -1;
+        for (int w = 0; w < graph_.words; ++w) total += __builtin_popcountll(word(w));
+        if (!total) return -1;
         int skip = rng_.index(total);
-        for (int w = 0; w < words; ++w) {
-            const std::uint64_t b = mask[w];
-            const int cnt = __builtin_popcountll(b);
-            if (skip < cnt) return (w << 6) + pick_nth_bit(b, skip);
-            skip -= cnt;
-        }
-        return -1;
-    }
-
-    inline int pick_random_from_and(const std::uint64_t* a, const std::uint64_t* b) {
-        const int words = graph_.words;
-        int total = 0;
-        for (int w = 0; w < words; ++w) total += __builtin_popcountll(a[w] & b[w]);
-        if (total == 0) return -1;
-        int skip = rng_.index(total);
-        for (int w = 0; w < words; ++w) {
-            const std::uint64_t m = a[w] & b[w];
-            const int cnt = __builtin_popcountll(m);
-            if (skip < cnt) return (w << 6) + pick_nth_bit(m, skip);
-            skip -= cnt;
+        for (int w = 0; w < graph_.words; ++w) {
+            const auto bits = word(w);
+            const int count = __builtin_popcountll(bits);
+            if (skip < count) return (w << 6) + pick_nth_bit(bits, skip);
+            skip -= count;
         }
         return -1;
     }
@@ -1305,9 +1258,9 @@ private:
                     }
                 }
             } else if (mode == SelectMode::Random) {
-                chosen = pick_random_from_bits(available_.data());
+                chosen = pick_random_bit([&](int w) { return available_[w]; });
             } else if (mode == SelectMode::Penalty) {
-                chosen = pick_random_from_and(available_.data(), zero_pen_bits_.data());
+                chosen = pick_random_bit([&](int w) { return available_[w] & zero_pen_bits_[w]; });
                 if (chosen < 0) {
                     int min_p = INT_MAX;
                     ties_.clear();
@@ -1573,7 +1526,7 @@ private:
                 if (ph.mode == SelectMode::SubDegree) {
                     v = rank_[rng_.index(std::min(n, 64))];
                 } else {
-                    v = pick_random_from_bits(zero_pen_bits_.data());
+                    v = pick_random_bit([&](int w) { return zero_pen_bits_[w]; });
                 }
                 if (v < 0) v = rng_.index(n);
                 add_fast(v);

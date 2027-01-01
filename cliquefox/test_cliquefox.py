@@ -104,6 +104,17 @@ class CliqueFoxTests(unittest.TestCase):
         edges.add((1, 2))
         self.solve(n, edges, 'auto', plan='dense-repair')
 
+    def test_conflicts_across_group_layouts(self):
+        # Force conflicts in the byte, packed six-bit and wide tables.
+        # Only one of the first three groups can contribute to a clique.
+        for width in (32, 33, 40, 41, 64):
+            with self.subTest(width=width):
+                n = width * 8
+                edges = {(u+1, v+1) for u, v in combinations(range(n), 2)
+                         if u // width != v // width and v >= 3 * width}
+                size, _ = self.solve(n, edges, 'auto', plan='grouped')
+                self.assertEqual(size, 6)
+
     def test_grouped_fallback(self):
         # Group search splits each independent part into four groups.
         # Its partial assignment is already optimal when it switches engines.
