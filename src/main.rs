@@ -90,7 +90,7 @@ fn solve(mut opts: Options) -> Result<(), &'static str> {
             return t.search(w);
         }
         if let Some(groups) = &groups
-            && groups.search(w)
+            && groups.search(w, opts.perturb, density >= 0.89)
         {
             return;
         }

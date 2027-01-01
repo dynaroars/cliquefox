@@ -1,4 +1,4 @@
-use crate::{Graph, Rng};
+use crate::{Graph, Rng, groups::Perturb};
 use std::{
     sync::{
         Mutex,
@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub const USAGE: &str = "CliqueFox (maximum clique heuristic)\nusage: cliquefox GRAPH.dimacs [--time] SECONDS [[--seed] SEED] [--threads N] [--mode independent|cooperative|adaptive|fresh|auto] [--trace] [--diagnostics]\ndefaults: --threads 1 --mode auto";
+pub const USAGE: &str = "CliqueFox (maximum clique heuristic)\nusage: cliquefox GRAPH.dimacs [--time] SECONDS [[--seed] SEED] [--threads N] [--mode independent|cooperative|adaptive|fresh|auto] [--perturb standard|random|offline] [--trace] [--diagnostics]\ndefaults: --threads 1 --mode auto";
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
     Auto,
@@ -21,6 +21,7 @@ pub struct Options {
     pub budget: Duration,
     pub threads: usize,
     pub mode: Mode,
+    pub perturb: Perturb,
     seed: u64,
     trace: bool,
     diagnostics: bool,
@@ -29,6 +30,7 @@ impl Options {
     pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Self, &'static str> {
         let path = args.next().ok_or("missing graph path")?;
         let (mut time, mut seed, mut threads, mut mode) = (None, None, None, None);
+        let mut perturb = None;
         let (mut trace, mut diagnostics) = (false, false);
         while let Some(arg) = args.next() {
             if arg == "--diagnostics" && !diagnostics {
@@ -64,6 +66,13 @@ impl Options {
                     return Err("invalid thread count");
                 }
                 threads = Some(n as usize);
+            } else if arg == "--perturb" && perturb.is_none() {
+                perturb = Some(match val.as_str() {
+                    "standard" => Perturb::Standard,
+                    "random" => Perturb::Random,
+                    "offline" => Perturb::Offline,
+                    _ => return Err("invalid perturbation policy"),
+                });
             } else if arg == "--mode" && mode.is_none() {
                 mode = Some(match val.as_str() {
                     "independent" => Mode::Independent,
@@ -77,11 +86,16 @@ impl Options {
                 return Err("unexpected or repeated argument");
             }
         }
+        let mode = mode.unwrap_or(Mode::Auto);
+        if perturb.is_some() && mode != Mode::Auto {
+            return Err("--perturb requires --mode auto");
+        }
         Ok(Self {
             path,
             budget: time.ok_or("missing time limit")?,
             threads: threads.unwrap_or(1),
-            mode: mode.unwrap_or(Mode::Auto),
+            mode,
+            perturb: perturb.unwrap_or(Perturb::Standard),
             seed: seed.unwrap_or(1),
             trace,
             diagnostics,
@@ -272,4 +286,16 @@ pub fn portfolio(
         )
     }
     shared.best.into_inner().unwrap()
+}
+
+#[test]
+fn perturbation_flags() {
+    let parse = |s: &str| Options::parse(s.split_whitespace().map(String::from));
+    assert!(parse("g 1").unwrap().perturb == Perturb::Standard);
+    assert!(parse("g 1 --perturb standard").unwrap().perturb == Perturb::Standard);
+    assert!(parse("g 1 --perturb random").unwrap().perturb == Perturb::Random);
+    assert!(parse("g 1 --perturb offline").unwrap().perturb == Perturb::Offline);
+    assert!(parse("g 1 --perturb invalid").is_err());
+    assert!(parse("g 1 --perturb random --perturb offline").is_err());
+    assert!(parse("g 1 --perturb random --mode fresh").is_err());
 }

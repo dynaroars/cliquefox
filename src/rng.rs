@@ -1,5 +1,6 @@
 //! The reference uses xoshiro256** with SplitMix64 initialization.
 //! Even a singleton choice advances the RNG, which matters for replay.
+#[derive(Clone)]
 pub struct Rng([u64; 4]);
 impl Rng {
     pub fn new(mut seed: u64) -> Self {

@@ -6,3 +6,7 @@
 !/bench/rust/validation/*/timed.jsonl.gz
 !/bench/rust/validation/endurance-*.jsonl.gz
 /legacy/amc/amc
+
+/bench/rust/perturb/raw/
+/bench/rust/perturb/fixed/raw/
+!/bench/rust/perturb/fixed/timed.jsonl.gz

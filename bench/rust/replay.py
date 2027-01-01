@@ -22,12 +22,12 @@ def replace(path, old, new):
     path.write_text(data.replace(old, new))
 
 
-def build(folder):
+def build(folder, reference=ROOT / "legacy/cliquefox"):
     cpp = folder / "cliquefox.cpp"
     src = folder / "src"
     shutil.copytree(ROOT / "src", src)
     for name in ("cliquefox.cpp", "parallel.hpp"):
-        shutil.copy(ROOT / "legacy/cliquefox" / name, folder)
+        shutil.copy(reference / name, folder)
     replace(src / "rng.rs", "pub struct Rng(", "pub struct Rng(pub ")
     replace(
         cpp,
@@ -105,11 +105,12 @@ fn note(v:usize){HISTORY.set(HISTORY.get().wrapping_mul(1000003).wrapping_add(v 
     )
 
 
-def replay(folder, name, seed):
+def replay(folder, name, seed, rust_args=()):
     values = []
     for exe in ("cpp", "rust"):
         p = subprocess.run(
-            [folder / exe, GRAPHS / (name + ".dimacs"), "15", str(seed), "--trace"],
+            [folder / exe, GRAPHS / (name + ".dimacs"), "15", str(seed), "--trace",
+             *(rust_args if exe == "rust" else ())],
             text=True,
             capture_output=True,
             check=True,

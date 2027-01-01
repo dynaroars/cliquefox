@@ -51,16 +51,17 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def lane(jobs, bins=BINS):
+def lane(jobs, bins=BINS, *, flags=None, raw=RAW):
     binaries = {k: digest(v) for k, v in bins.items()}
-    if len(set(binaries.values())) != len(binaries):
-        raise ValueError("Comparison requires distinct solver binaries")
+    variants = {(h, tuple(flags[k]) if flags else ()) for k, h in binaries.items()}
+    if len(variants) != len(binaries):
+        raise ValueError("Comparison requires distinct solver configurations")
     for g, seed, seconds, cpus in jobs:
         path = GRAPHS / (g + ".dimacs")
         graph_hash = digest(path)
         order = list(bins)
         random.Random(f"{g}/{seed}").shuffle(order)
-        dst = RAW / f"{g}-{seed}.json"
+        dst = raw / f"{g}-{seed}.json"
         if dst.exists():
             continue
         records = []
@@ -78,6 +79,7 @@ def lane(jobs, bins=BINS):
                     "--threads",
                     str(len(cpus)),
                     "--trace",
+                    *(flags[solver] if flags else []),
                 ],
                 capture_output=True,
                 text=True,
@@ -87,6 +89,7 @@ def lane(jobs, bins=BINS):
             elapsed = monotonic() - start
             trace = [json.loads(s) for s in p.stderr.splitlines() if s.startswith("{")]
             plan = next(s.split()[0][5:] for s in p.stderr.splitlines() if s.startswith("plan="))
+            work = [s.split()[1:] for s in p.stderr.splitlines() if s.startswith("work ")]
             result = json.loads(p.stdout)
             if not trace or sorted(trace[-1]["witness"]) != result["vertices"]:
                 raise ValueError((solver, g, seed))
@@ -97,6 +100,8 @@ def lane(jobs, bins=BINS):
                     "seconds": seconds,
                     "cpus": cpus,
                     "solver": solver,
+                    **({"flags": flags[solver]} if flags else {}),
+                    **({"work": list(map(int, work[0]))} if work else {}),
                     "plan": plan,
                     "binary": binaries[solver],
                     "sha256": graph_hash,
