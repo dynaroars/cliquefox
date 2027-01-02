@@ -4,6 +4,8 @@ This directory contains benchmarks for the [Rust solver](../../src/).
 The [C++ reference](../../legacy/cliquefox/) is frozen at `e233438`.
 The [original validation report](validation/) compares Rust `0d34968` with the reference at 1, 4, 8 and 16 workers.
 The [replication](prime/) uses the updated solver on a shared Intel Core i7-13700.
+The [Taco replication](taco/) repeats the matched comparison on the original host.
+The [four-worker trials](diagnostics/) examine the remaining misses, sparse cooperation and optional exact search.
 CliqueFox reads DIMACS graphs using only the Rust standard library.
 The solver prints a clique with one-based vertex numbers as JSON.
 A clique gives a lower bound on the maximum size.

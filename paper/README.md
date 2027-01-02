@@ -23,7 +23,8 @@ External baseline comparisons and single-change ablations (RQ1–RQ3) evaluate f
 Inspect `docs/results.csv`, `docs/trials.csv`, `docs/frontier.csv`, `bench/FRONTIER.md`, and `paper/data/compare.csv` (124 summary rows covering 1 s and 10 s 30-seed comparisons) to verify those figures.
 Raw trial records for the 1 s `compare` suite reside in `docs/frontier.jsonl`, raw trial records for the 10 s `compare` suite reside in `paper/data/compare-10s.jsonl`, and both summaries reside in `paper/data/compare.csv`.
 The Rust-versus-C++ multi-worker validation (RQ4) uses archived matched runs in `bench/rust/validation/w{1,4,8,16}/`, step-level replay logs in `bench/rust/replay.csv`, and negative grouped-search experiments in `bench/rust/coverage/neighborhood.csv` and `bench/rust/perturb/`.
-The [replication on Prime](../bench/rust/prime/) uses the updated Rust solver and records the proof reason for each optimal answer.
+The [Prime](../bench/rust/prime/) and [Taco](../bench/rust/taco/) replications use Rust `3b1504d` and record the proof reason for each optimal answer.
+The [four-worker studies](../bench/rust/diagnostics/) cover the four hard inputs, seven additional networks and the optional exact search in `62c7c81`.
 The 121 graphs have at most 4,000 vertices, so the CLI tests separately exercise larger inputs, core peeling and sparse search.
 Run `make test` from the repository root for the Rust unit tests and CLI tests.
 Run `make test-reference` to test the frozen C++23 reference at `e233438`.
@@ -31,7 +32,7 @@ For the frozen `2d28777` C++ tables, build `2d28777` in a separate checkout.
 To independently verify published witnesses once normalized graphs are installed, run `python3 bench/frontier_report.py verify --out docs` and the following checks.
 
 ```sh
-for study in validation prime; do
+for study in validation prime taco; do
     for w in 1 4 8 16; do
         BENCH_DIR="bench/rust/$study/w$w" python3 bench/rust/match.py "$w"
     done

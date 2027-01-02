@@ -262,7 +262,8 @@ We count only improvements within the budget when scoring a timed run.
   kind: "algorithm",
 //   caption: [Top-level structure-aware dispatch and portfolio execution in #fox. Structural detection runs once before launching workers (lines 5--11), and each worker executes its assigned sub-engine under a shared deadline and incumbent (lines 12--20).],
   caption: [Bitset search in #fox.
-    Workers share one structural analysis (lines 5--11), deadline, and incumbent (lines 12--20).],
+//    Workers share one structural analysis (lines 5--11), deadline, and incumbent (lines 12--20).],
+    Workers share the graph profile, deadline, and incumbent.],
 ) <alg:dispatch>
 
 // == Zero-Copy DIMACS Ingestion and Profiling <sec:detect>
@@ -298,6 +299,17 @@ An exact solution of the core also settles the original problem, even if the gre
 On larger cores, workers intersect sorted neighbor lists to grow a clique, try one-for-one swaps, and periodically repeat the peeling check after improvements.
 A worker adopting a larger clique drops one randomly chosen member, then grows from the remaining members.
 Every imported improvement lies in the core by the same first-removal argument.
+]
+
+#paragraph[Optional branch and bound][
+With `--exact`, worker zero spends half its remaining budget on the heuristic and then applies branch and bound with greedy coloring~@tomita.
+Other workers continue searching and publishing improvements.
+If the current clique has size $r$ and a greedy coloring of the candidates uses $c$ colors, every extension has size at most $r+c$.
+Thus we prune the branch when $r+c$ cannot improve the incumbent.
+On large sparse cores, we repeat peeling with the current lower bound and group the remaining cliques by their first vertex in degree order.
+Each branch then needs to color only the later neighbors of that vertex.
+Exhausting the search proves optimality.
+Reaching the deadline or the 64~MiB limit on stacked candidate lists leaves the best witness available.
 ]
 
 From the degree array, `GraphProfile` computes edge count $m$, density $rho = 2m / (n(n-1))$, degree coefficient of variation $"cv"$, average complement degree $overline(d) = (n - 1)(1 - rho)$, and total complement edges $m_"comp"$.
@@ -459,7 +471,8 @@ In addition, all archived rows in `docs/trials.csv`, `docs/frontier.jsonl`, `pap
 = Experimental Methodology <sec:method>
 // We evaluate #fox strictly from complete, archived CSV and JSONL logs: frozen C++ `2d28777` in `docs/results.csv`, `docs/trials.csv`, `docs/frontier.csv`, and `paper/data/compare.csv`, and the Rust 2024 default solver versus the frozen C++23 reference (`e233438`) in `bench/rust/validation/`.
 We keep the external comparisons and ablations for C++ `2d28777` separate from the matched Rust and C++ trials.
-The original paired study and its replication use separate archives and different hosts.
+// The original paired study and its replication use separate archives and different hosts.
+We keep the original paired study and the two replications in separate archives.
 We exclude all unfinished longer-horizon sweeps (60~s--1,800~s) from our tables and claims.
 Our evaluation answers four concrete research questions:
 - *RQ1 (Broad one-second comparison)*: How does #fox (`2d28777`) compare against saved #numvc, #fastw, and #amc runs across all 121 #np graphs at 1.0~s (@sec:compare)?
@@ -485,7 +498,10 @@ We group the archived data by experiment.
 Each pair compares the Rust solver (`0d34968`, Rust 1.101.0 native release) against the frozen C++23 reference (`e233438`, GCC 14.2.0 `-O3 -march=native`) sequentially in randomized order on identical pinned cores, while concurrent pairs occupy disjoint cores.
 We repeat this schedule on a shared Intel Core i7-13700 with the updated Rust solver and the same C++ source (`bench/rust/prime/`).
 The replication uses Rust 1.100.1 and GCC 16.2.1 with native CPU optimizations.
-We compare solvers within each run because both the host and the Rust implementation changed.
+// We compare solvers within each run because both the host and the Rust implementation changed.
+We also test Rust `3b1504d` on the original i9-12900KF with the original compiler versions (`bench/rust/taco/`).
+Both replications use the same updated Rust source.
+We compare solvers within each study to account for differences in host load.
 ]
 
 #paragraph[Baselines and shared-host disclosure][
@@ -827,6 +843,39 @@ For 619 Rust answers on 39 graphs, we also verified optimality by reconstructing
 The two studies differ in hardware and background load, so we cannot attribute changes in coverage to the solver revision alone.
 ]
 
+#paragraph[Replication on the original host][
+On the i9-12900KF, Rust `3b1504d` reached 2,185 targets in 2,420 trials and C++ reached 2,187.
+The solvers returned equal clique sizes at the cutoff in 2,390 pairs.
+Among the 2,179 pairs where both succeeded, Rust reached the target first in 1,928, with a median paired time ratio of 0.868.
+The mean time including misses was 137.0~ms for Rust and 139.7~ms for C++.
+With 16 workers, both solvers reached 117 of 121 targets at least once.
+We checked 103,051 improving cliques, 4,840 final answers, and 695 Rust optimality claims across 42 graphs.
+]
+
+#paragraph[Four remaining misses][
+We reran the four graphs missed at 16 workers in the i9-12900KF replication with four workers and five seeds on the shared i7-13700.
+Within the 20~s runs, the median on `keller6` increased from 56 at 5~s to 59 at 20~s.
+All five runs reached 59 between 6.294 and 10.770~s.
+Over the same interval, the median rose from 76 to 77 on `C2000.9` and from 96 to 97 on `frb100-40`.
+On `frb59-26-2`, all five runs ended at 58.
+In three runs every vertex in the one missing group conflicted with at least two selected vertices.
+]
+
+#paragraph[Optional exact search][
+On the shared i7-13700, we paired the default solver and `--exact` at revision `62c7c81` with four workers and one seed (940001).
+In one second per graph, the default proved 30 optima on the 121 graphs and `--exact` proved 59.
+Of these 59 proofs, 27 came from branch and bound, 29 from partitions, and three from matchings.
+The two configurations returned equal clique sizes on 119 graphs.
+The two gains came from partition search on `frb45-21-5` and `frb53-24-3`.
+A single seed gives little evidence of a change in solution quality.
+
+On seven additional networks (5,242 to 281,903 vertices, e.g., Epinions and Brightkite) with a two-second budget, the default proved one optimum and `--exact` proved six.
+Both configurations returned the same size on every network.
+In separate five-seed trials of `3b1504d`, cooperative, adaptive and independent workers tied in median clique size on each network.
+On Epinions, the median time to reach size 23 was 0.085~s in cooperative mode and 0.920~s in independent mode.
+Cooperative workers also returned fewer distinct final cliques (one versus four at the median).
+]
+
 = Related Work <sec:related>
 We group related work along four technical axes—local search for MCP/MVC, CSP search on hidden-optimum benchmarks, exact solvers and reductions, and algorithm selection—and contrast each with #fox.
 
@@ -869,11 +918,14 @@ Rather than training an offline ML classifier over separate solver binaries, we 
 //   Supporting massive sparse networks ($n > 10^4$) will require sparse adjacency storage and core-peeling reductions~@chang @fast.
 We identify four limitations.
 - *Optimality.* A clique of size $k$ proves $omega(G) >= k$.
-  The Rust solver reports an optimum only if a degree bound, independent partition, matching, peeling, or a trivial graph case also establishes $omega(G) <= k$.
+//   The Rust solver reports an optimum only if a degree bound, independent partition, matching, peeling, or a trivial graph case also establishes $omega(G) <= k$.
+  The Rust solver reports an optimum only if a structural bound, peeling, or exhaustive search also establishes $omega(G) <= k$.
   Reaching a reference target alone does not establish this inequality.
 - *Graph size.* All 121 graphs have at most 4,000 vertices.
   The matched comparisons therefore measure bitset search.
-  Separate tests cover CSR storage and the transition to bitsets after peeling, but these tests cannot establish performance on large networks.
+//   Separate tests cover CSR storage and the transition to bitsets after peeling, but these tests cannot establish performance on large networks.
+  Only four of the seven additional networks retained a core large enough for sparse local search.
+  These trials give limited evidence about scalability.
   The 128~MiB limit applies to the bitset matrix alone.
   Input buffers, CSR lists, and worker state require additional memory.
 // - *Remaining misses (`C2000.9`, `frb100-40`, and hard `frb`)*: While 16 workers at 1.0~s reach 118 of 121 targets at least once (@sec:rust) and 10.0~s with one worker resolves `keller6` (30/30 hits for both #fox and LibMVC-#numvc) and `C4000.5` (22/30 hits), three graphs (`C2000.9`, `frb100-40`, and `frb59-26-2`) remain missed at 16 workers and 1.0~s, and nine of the 17 selected misses remain unsolved by median at 10.0~s with one worker (`C2000.9` at median 77 versus 80; `frb100-40` at median 96 versus 100, 0/30 across all four solvers).
@@ -885,8 +937,11 @@ We identify four limitations.
 - *Threats to validity and experimental limits*: First, the single-worker external baseline comparisons, ablations, and follow-up sweeps (`RQ1`--`RQ3`) ran on a shared Intel Core i7-13700 host with concurrent background load, and `docs/results.csv` compares refreshed `2d28777` runs against earlier saved competitor rows on the same hardware.
   Second, the 17-graph comparison (`paper/data/compare.csv`) focuses on selected one-second misses with repeated seeds across solvers, compares #fox (inferred groups, partial cliques) against ULSA/`plus` (given domain layouts, complete assignments only), and evaluates our own reimplementation of `arXiv:2609.02804` repair operators rather than the authors' ULSA+ binary.
 //   Third, while the Rust-versus-C++ multi-worker study (`RQ4`) ran in randomized pairs on pinned cores of the 16-core Intel Core i9-12900KF, we did not rerun external baselines on that host or in multi-worker configurations.
-  Third, both matched studies randomized solver order and pinned each pair to the same cores.
-  Background processes shared the replication host.
+//   Third, both matched studies randomized solver order and pinned each pair to the same cores.
+  Third, all three matched studies randomized solver order and pinned each pair to the same cores.
+//   Background processes shared the replication host.
+  Other jobs shared the i7-13700.
+  We monitored background CPU use during the i9-12900KF replication but did not reserve the machine exclusively.
   We did not rerun external baselines on the i9-12900KF or with multiple workers.
   Finally, unfinished longer-horizon sweeps (60~s--1,800~s) are excluded.
   Accordingly, we make no state-of-the-art claim.
@@ -896,8 +951,10 @@ All source code, tests, and archived tables reside at #link("https://github.com/
 External comparisons and ablations (`RQ1`--`RQ3`) evaluate frozen C++ `2d28777` via `docs/results.csv`, `docs/trials.csv` (`b41af42`), `docs/frontier.csv`, `docs/frontier.jsonl` (`b2131f2`, verified via `bench/frontier_report.py verify --out docs`), and `paper/data/compare.csv` with `paper/data/compare-10s.jsonl` (124 rows); LibMVC-#numvc uses commit `cbcbd53c434b0de096f26b9e91812439ae35f304`~@libmvc.
 Commit `71308f6` (carried into `e233438` and Rust) adds a zero-budget greedy fallback (`docs/deadline.jsonl`).
 // Multi-worker Rust-versus-C++ archives (`RQ4`) reside in `bench/rust/validation/w{1,4,8,16}/` (verified via `bench/rust/match.py` and `bench/rust/endurance.py`), alongside replay (`bench/rust/replay.csv`) and negative grouped-search logs (`bench/rust/coverage/neighborhood.csv`, `bench/rust/perturb/`).
-For RQ4, `bench/rust/match.py` verifies the original trials in `bench/rust/validation/` and the replication in `bench/rust/prime/`.
+// For RQ4, `bench/rust/match.py` verifies the original trials in `bench/rust/validation/` and the replication in `bench/rust/prime/`.
+For RQ4, `bench/rust/match.py` verifies the original trials in `bench/rust/validation/` and the replications in `bench/rust/prime/` and `bench/rust/taco/`.
 Each directory contains the run records and a summary by graph for each worker count.
+The separate four-worker trials and instructions for obtaining the seven networks are in `bench/rust/diagnostics/`.
 // Building and testing the Rust solver (eight unit tests plus 19 CLI tests in `tests/test_cliquefox.py`) uses Cargo and Python~3 (`make test`); the C++23 reference uses `make test-reference`.
 Run `make test` for Rust and `make test-reference` for the C++23 reference.
 The independent checker in `bench/rust/proof.py` reconstructs upper bounds from the graph without consulting benchmark targets.
@@ -911,7 +968,9 @@ On the 17 selected missed graphs, extending the budget from 1.0~s to 10.0~s rais
 // Finally, across 2,420 matched one-second pairs on a 16-core host, our default Rust 2024 port matches the frozen C++23 reference in solution quality (2,188 versus 2,184 hits), cuts median time to target by 17.7% among shared hits, and reaches 118 of 121 targets in one second with 16 workers.
 // Future work includes closing the remaining gap on `C2000.9` and `frb100-40`, extending the $n <= 4096$ fast paths alongside sparse storage and core peeling for larger networks, and evaluating multi-worker external baselines on isolated hardware.
 The original Rust port reached 2,188 targets in 2,420 paired runs, compared with 2,184 for the C++ reference.
-The Rust solver now also reports when an upper bound certifies the returned clique and can reduce large sparse inputs before search.
+// The Rust solver now also reports when an upper bound certifies the returned clique and can reduce large sparse inputs before search.
+On the same host, the updated Rust solver reached 2,185 targets versus 2,187 for C++.
+In a separate four-worker trial with one seed per graph, optional branch and bound increased the number of verified optima from 30 to 59.
 Future work includes evaluating sparse search on larger networks, comparing multi-worker external baselines on isolated hardware, and closing the remaining gaps on `C2000.9` and `frb100-40`.
 
 #bibliography("cliquefox.bib", style: "ieee", title: "References")

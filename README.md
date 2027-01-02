@@ -130,6 +130,8 @@ The [source and reproduction notes](survey/) include an independent check of the
 
 The [original Rust comparison](bench/rust/validation/) uses Rust `0d34968` and C++ `e233438`.
 The [replication on Prime](bench/rust/prime/) checks the updated solver against the same C++ reference.
+The [Taco replication](bench/rust/taco/) repeats the matched comparison on the original host.
+The [four-worker trials](bench/rust/diagnostics/) examine the remaining misses, sparse cooperation and optional exact search.
 The [dashboard](docs/index.html) reports results for CliqueFox at `2d28777`.
 The [paired audit](docs/audit.csv) compares that revision with `e311c42`.
 
