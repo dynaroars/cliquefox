@@ -2,6 +2,8 @@
 
 This directory contains benchmarks for the [Rust solver](../../src/).
 The [one-second comparison](external/) runs Rust and six competing configurations on the same cores and verifies their cliques.
+The [ten-second comparison](external/10s/) repeats the same 4,235 trials with a longer deadline.
+The [full GPU comparison](portfolio/) tests 16 CPU workers, CUDA and hybrid search on all 121 graphs, plus cooperative CUDA on BHOSLIB.
 The [CUDA pilot](cuda/) compares the optional GPU search with one CPU worker on 12 hard grouped graphs.
 The [follow-up](acceleration/) compares the pilot, optimized CUDA, 16 CPU workers and hybrid search on fresh seeds.
 The [ten-second CUDA runs](acceleration-10s/) cover all 41 BHOSLIB graphs.

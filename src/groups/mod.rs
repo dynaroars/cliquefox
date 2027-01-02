@@ -2,7 +2,7 @@
 //! All local values are translated back through vertex before publication.
 mod cost;
 #[cfg(feature = "cuda")]
-mod cuda;
+pub(crate) mod cuda;
 use crate::{
     Graph, Proof, Worker,
     graph::{bits, intersection},

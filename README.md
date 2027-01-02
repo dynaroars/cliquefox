@@ -26,7 +26,7 @@ Reading, initialization and the first peeling pass can finish after the deadline
 
 ### CUDA and hybrid search
 
-Use `--cuda` on graphs with independent groups such as the BHOSLIB `frb` instances.
+Use `--cuda` on graphs with at most 4,096 vertices.
 This optional build requires the NVIDIA driver and a GPU with compute capability 8.0 or higher.
 The default build keeps using the CPU.
 Set `CLIQUEFOX_NVCC` at build time to compile the kernel once and embed PTX in the executable.
@@ -37,15 +37,32 @@ export CLIQUEFOX_NVCC=nvcc
 RUSTFLAGS="-C target-cpu=native" cargo build --locked --release --features cuda
 target/release/cliquefox frb59-26-2.dimacs 2 7001 --cuda --trace
 target/release/cliquefox frb59-26-2.dimacs 2 7001 --cuda --threads 16 --trace
+target/release/cliquefox frb100-40.dimacs 10 7001 --cuda --mode cooperative
+target/release/cliquefox C2000.9.dimacs 10 7001 --cuda --threads 16
 ```
 
-The [CUDA kernel](src/groups/search.cu) runs 2,048 independent searches per batch on device 0.
-Rust detects the groups, repairs assignments with one or two conflicts when possible and checks each GPU improvement against the original graph.
+The [CUDA kernels](src/groups/search.cu) run 2,048 searches per batch on device 0.
+When CliqueFox detects independent groups, each warp tries to select one vertex per group.
+With `--mode cooperative`, half the warps can reuse parts of the previous batch's eight assignments with the fewest conflicts.
+The other half start fresh.
+This experimental mode requires groups.
+
+For other nontrivial graphs, each warp grows a clique, exchanges a vertex with its only blocker, or drops a vertex and tries again.
+Rust checks GPU improvements against the original graph before publication.
+Empty, edgeless and complete graphs use their CPU proofs.
+The time limit includes input, CUDA setup and any runtime compilation.
+If no worker produces a clique before the budget expires, CUDA search reports an error.
+Use `--cuda` without `--exact` or `--diagnostics`.
+
 With `--cuda --threads 16`, one thread drives the GPU and 15 CPU workers search concurrently.
-All workers publish improvements and stop when a worker proves optimality.
-The time limit includes reading the graph, CUDA setup and any runtime compilation.
-The solver reports an error if it cannot detect suitable groups or no worker returns a clique in time.
-Use automatic mode without `--exact` or `--diagnostics`.
+All workers share the best clique and stop when a worker proves optimality.
+In a [one-second comparison across 121 graphs](bench/rust/portfolio/), hybrid search hit the target on at least two of three seeds for 116 graphs.
+CPU16 did so for 113 graphs and CUDA alone for 107.
+On BHOSLIB, sharing assignments tied independent GPU search in 120 pairs and lost three.
+
+In [two separate ten-minute hybrid runs](bench/rust/portfolio/#longer-runs-on-the-two-hardest-graphs), CliqueFox found a clique of size 80 on `C2000.9` and 98 on `frb100-40`.
+Both answers are lower bounds.
+
 On [12 hard BHOSLIB graphs](bench/rust/acceleration/), hybrid search proved optimality in 54 of 60 two-second runs, compared with 45 for 16 CPU workers.
 With [ten seconds per run on all 41 BHOSLIB graphs](bench/rust/acceleration-10s/), CUDA alone proved optimality in 200 of 205 runs.
 All five misses were on `frb100-40`.

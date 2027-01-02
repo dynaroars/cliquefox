@@ -25,6 +25,10 @@ Raw trial records for the 1 s `compare` suite reside in `docs/frontier.jsonl`, r
 The Rust-versus-C++ multi-worker validation (RQ4) uses archived matched runs in `bench/rust/validation/w{1,4,8,16}/`, step-level replay logs in `bench/rust/replay.csv`, and negative grouped-search experiments in `bench/rust/coverage/neighborhood.csv` and `bench/rust/perturb/`.
 The [Prime](../bench/rust/prime/) and [Taco](../bench/rust/taco/) replications use Rust `3b1504d` and record the proof reason for each optimal answer.
 The [four-worker studies](../bench/rust/diagnostics/) cover the four hard inputs, seven additional networks and the optional exact search in `62c7c81`.
+The [one-second](../bench/rust/external/) and [ten-second](../bench/rust/external/10s/) single-core comparisons use Rust `1dd2338` and six external configurations.
+Run `python3 bench/rust/contest_report.py` and `CONTEST_SECONDS=10 python3 bench/rust/contest_report.py` to reproduce both tables and verify the cliques.
+The [CUDA study](../bench/rust/portfolio/) compares three configurations across the suite and a fourth on the 41 BHOSLIB graphs.
+Run `python3 bench/rust/portfolio.py` to verify these archives with the normalized graphs on a CPU.
 The 121 graphs have at most 4,000 vertices, so the CLI tests separately exercise larger inputs, core peeling and sparse search.
 Run `make test` from the repository root for the Rust unit tests and CLI tests.
 Run `make test-reference` to test the frozen C++23 reference at `e233438`.

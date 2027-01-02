@@ -107,6 +107,11 @@ impl Graph {
         })
     }
     #[inline]
+    #[cfg(feature = "cuda")]
+    pub fn bitsets(&self) -> &[u64] {
+        &self.edges
+    }
+    #[inline]
     pub fn row(&self, v: usize) -> &[u64] {
         &self.edges[v * self.words..(v + 1) * self.words]
     }

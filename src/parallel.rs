@@ -144,8 +144,12 @@ impl Options {
         if cuda && !cfg!(feature = "cuda") {
             return Err("--cuda requires a build with --features cuda");
         }
-        if cuda && (exact || diagnostics || mode.unwrap_or(Mode::Auto) != Mode::Auto) {
-            return Err("--cuda requires auto mode and no --exact or --diagnostics");
+        if cuda
+            && (exact
+                || diagnostics
+                || !matches!(mode, None | Some(Mode::Auto | Mode::Cooperative)))
+        {
+            return Err("--cuda requires auto or cooperative mode and no --exact or --diagnostics");
         }
         Ok(Self {
             #[cfg(feature = "cuda")]
@@ -406,6 +410,7 @@ fn cuda_options() {
         )
     };
     assert_eq!(parse("--trace --mode auto").is_ok(), cfg!(feature = "cuda"));
+    assert_eq!(parse("--mode cooperative").is_ok(), cfg!(feature = "cuda"));
     for flags in ["--cuda", "--diagnostics", "--exact", "--mode independent"] {
         assert!(parse(flags).is_err(), "{flags}");
     }

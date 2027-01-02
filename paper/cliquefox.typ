@@ -502,10 +502,14 @@ The replication uses Rust 1.100.1 and GCC 16.2.1 with native CPU optimizations.
 We also test Rust `3b1504d` on the original i9-12900KF with the original compiler versions (`bench/rust/taco/`).
 Both replications use the same updated Rust source.
 We compare solvers within each study to account for differences in host load.
+(v) *Single-core comparisons (`bench/rust/external/`)* pair Rust `1dd2338` with six configurations on five seeds per graph.
+Each budget covers $121 times 5 times 7 = 4235$ trials.
+We keep these runs separate from the saved C++ comparisons.
 ]
 
 #paragraph[Baselines and shared-host disclosure][
-In the 121-graph suite, we compare #fox against three saved open-source heuristics: #numvc~@numvc (dynamic weighted minimum vertex cover local search on $overline(G)$), #fastw 2.0~@fast (a maximum-weight clique heuristic targeting massive sparse graphs, run with unit weights and sampling parameters 4 and 64), and #amc~@asmc @amc, a historical ant-based optimization (ABO) baseline extending the sequential distributed-ants algorithm ASMC~@asmc (explicitly distinguished from ant colony optimization in~@amc).
+// In the 121-graph suite, we compare #fox against three saved open-source heuristics.
+In the original 121-graph suite, we compare the C++ solver with three saved open-source heuristics, #numvc~@numvc (dynamic weighted minimum vertex cover local search on $overline(G)$), #fastw 2.0~@fast (a maximum-weight clique heuristic targeting massive sparse graphs, run with unit weights and sampling parameters 4 and 64), and #amc~@asmc @amc, a historical ant-based optimization (ABO) baseline extending the sequential distributed-ants algorithm ASMC~@asmc (explicitly distinguished from ant colony optimization in~@amc).
 In our harness (`bench/compare.py`), #amc is compiled without `-fopenmp` and executed on a single CPU with a 1.0~s checkpoint (with 30 uninstrumented 25-stage `native` runs on six `brock` graphs kept separate); this setup therefore evaluates #amc as a historical single-worker baseline and is not a test of parallel scaling or modern ant-based methods.
 In the 17-graph follow-up (`paper/data/compare.csv`), we compare #fox against LibMVC-#numvc~@libmvc (commit `cbcbd53c434b0de096f26b9e91812439ae35f304`, June 14, 2022, patched from `try_step = 100000` to `100` so time checks fire frequently, retaining only improvements observed before the deadline) on all 17 graphs; on the 14 `frb` graphs we additionally run Rosin's original ULSA executable~@rosin and `plus`, our own reimplementation of the additional repair operators described in `arXiv:2609.02804`~@frb (we have not tested the authors' ULSA+ binary).
 Note an important structural asymmetry: Rosin's ULSA and `plus` receive the explicit CSP domain partition as input and return only complete conflict-free assignments (a blank median means some trials returned no witness), whereas #fox infers groups directly from DIMACS edges and can return partial cliques.
@@ -876,6 +880,95 @@ On Epinions, the median time to reach size 23 was 0.085~s in cooperative mode an
 Cooperative workers also returned fewer distinct final cliques (one versus four at the median).
 ]
 
+#paragraph[Single-core comparison with six external configurations][
+We compared Rust `1dd2338` with six configurations on all 121 graphs using the i9-12900KF.
+For each graph and seed (101 through 105), we ran the seven configurations in random order on the same performance core.
+We repeated the schedule with a 10~s budget.
+The parent process measured elapsed time from launch to receipt of a complete vertex list, including input and output.
+// We converted the graphs before timing and checked each reported clique against the original graph.
+We converted inputs beforehand and checked each final witness on the original graph.
+]
+
+#figure(
+  table(
+    columns: 5, align: (left, right, right, right, right),
+    toprule,
+    table.header([Configuration], [Graphs at 1~s], [Graphs at 10~s], [Hits at 1~s], [Hits at 10~s]),
+    midrule,
+    [#fox], [*106*], [*117*], [*531*], [*576*],
+    [LibMVC-#numvc], [81], [91], [399], [459],
+    [#tl("CHILS")], [61], [66], [316], [333],
+    [#tl("CHILS") local], [61], [62], [297], [316],
+    [#fastw], [49], [60], [248], [300],
+    [#tl("StableSolver")], [38], [47], [190], [235],
+    [#amc], [21], [22], [112], [120],
+    botrule,
+  ),
+  caption: [
+    #fox reached 11 more targets by majority when we increased the budget from 1 to 10~s.
+//     Graph counts require at least three hits in five trials per graph (121 graphs).
+    We count a graph if at least three of five seeds reach its target.
+//     Hit counts include every trial that reached the target (605 trials per configuration).
+    We count hits over all 605 trials.
+  ],
+) <tab:rust-contest>
+
+At 10~s, #fox returned a larger median clique than every other configuration on 27 graphs and tied the largest median on 94 (@tab:rust-contest).
+We ran #tl("CHILS") on the complement with one thread and either four solutions or one.
+At 1~s, #tl("StableSolver") produced no complete report on 20 trials, which we counted as misses.
+All 4,235 trials at 10~s produced valid cliques.
+
+On `frb53-24-2` and `frb56-25-1`, #fox reached the target twice in five trials at 10~s.
+// No configuration reached 80 on `C2000.9` or 100 on `frb100-40`.
+No single-core configuration reached 80 on `C2000.9` or 100 on `frb100-40` within 10~s.
+These two targets have different meanings.
+The former is a lower bound and the latter a proven optimum.
+
+#paragraph[GPU and CPU workers][
+On the same i9-12900KF with a GeForce RTX 3080 Ti, we compared 16 CPU workers, a GPU with one host thread, and a hybrid with one GPU thread and 15 CPU workers.
+Each GPU batch runs 2,048 searches, one per warp.
+The GPU uses grouped repair when #fox finds a partition and otherwise grows a clique by adding, exchanging, and dropping vertices.
+The host checks GPU improvements on the original graph.
+We ran the three configurations in random order on each graph with seeds 871001, 871033, and 871065.
+We scored improvements within 1~s of solver startup using internal timestamps, including input and setup time.
+]
+
+#figure(
+  table(
+    columns: 5, align: (left, right, right, right, right),
+    toprule,
+    table.header([Workers], [Graphs / 121], [Hits / 363], [Proofs / 363], [First clique (ms)]),
+    midrule,
+    [16 CPU], [113], [340], [115], [2.7],
+    [GPU], [107], [323], [108], [219.9],
+    [GPU + 15 CPU], [*116*], [*347*], [*122*], [3.3],
+    botrule,
+  ),
+  caption: [
+    Hybrid search reached the target on at least two of three seeds for 116 graphs.
+    We report verified optimality proofs separately from target hits and give the median time to the first clique.
+  ],
+) <tab:gpu>
+
+Hybrid search found a larger clique than 16 CPU workers in nine trials, tied in 351, and lost in three (@tab:gpu).
+// Seven gains came on BHOSLIB and two on `C4000.5`.
+Seven gains came on BHOSLIB (e.g., two on `frb53-24-1`) and two on `C4000.5`.
+The three losses came on `keller6` and `C2000.9`.
+The CPU workers supplied the final hybrid clique before GPU setup finished in at least 340 trials.
+
+We also ran 123 additional GPU trials on the 41 BHOSLIB graphs.
+Half the warps could reuse parts of the eight assignments with the fewest conflicts in the previous batch.
+This change tied independent restarts on 120 trials and lost one vertex on each of the remaining three.
+We retained independent restarts by default.
+
+#paragraph[Two ten-minute runs][
+On `C2000.9`, a hybrid run with seed 870201 reached 79 vertices in 20.19~s and 80 in 472.64~s.
+We verified all 3,160 edges of this clique, which matches the reference lower bound.
+On `frb100-40`, an earlier hybrid prototype with shared assignments and seed 870101 reached 98 vertices in 18.55~s and found no larger clique by 600~s.
+We verified all 4,753 edges.
+These single runs give no estimate of the probability of repeating either result.
+]
+
 = Related Work <sec:related>
 We group related work along four technical axes—local search for MCP/MVC, CSP search on hidden-optimum benchmarks, exact solvers and reductions, and algorithm selection—and contrast each with #fox.
 
@@ -905,9 +998,13 @@ Other searches can reach the deadline with only a lower bound.
 #paragraph[Algorithm selection and empirical evaluation][
 Instance-space analysis~@isa and dual-channel graph neural selectors~@dual train offline models over graph features to pick an external MCP solver per instance.
 Best practices for evaluating stochastic solvers emphasize runtime distributions~@runtime, performance profiles~@profiles, and reproducible benchmark catalogs~@npbench.
-Rather than training an offline ML classifier over separate solver binaries, we embed deterministic, zero-training structural detectors inside a single dependency-free Rust executable (with a frozen C++23 reference) using strict overhead cutoffs and full witness logging.
+// Rather than training an offline ML classifier over separate solver binaries, we embed deterministic, zero-training structural detectors inside a single dependency-free Rust executable (with a frozen C++23 reference) using strict overhead cutoffs and full witness logging.
+#fox selects a search method using structural tests on each input graph.
+The default Rust executable uses the standard library.
+The optional GPU build uses `cudarc` to launch CUDA kernels.
 ]
 
+#pagebreak(weak: true)
 = Limitations, Threats to Validity, and Reproducibility <sec:limits>
 // Four limitations and threats to validity qualify our findings:
 // - *Incomplete heuristic guarantees*: #fox always emits `"status":"heuristic"` in its JSON output.
@@ -942,7 +1039,12 @@ We identify four limitations.
 //   Background processes shared the replication host.
   Other jobs shared the i7-13700.
   We monitored background CPU use during the i9-12900KF replication but did not reserve the machine exclusively.
-  We did not rerun external baselines on the i9-12900KF or with multiple workers.
+//   We did not rerun external baselines on the i9-12900KF or with multiple workers.
+  The external configurations in @tab:rust-contest each used one core.
+  We measured complete outputs at the parent process, so their timing includes reporting costs.
+  The Rust and C++ replications used timestamps inside each solver.
+  The GPU comparison used three seeds per graph and different hardware resources for each configuration.
+  We cannot attribute improvements after GPU setup to a particular worker.
   Finally, unfinished longer-horizon sweeps (60~s--1,800~s) are excluded.
   Accordingly, we make no state-of-the-art claim.
 
@@ -954,12 +1056,17 @@ Commit `71308f6` (carried into `e233438` and Rust) adds a zero-budget greedy fal
 // For RQ4, `bench/rust/match.py` verifies the original trials in `bench/rust/validation/` and the replication in `bench/rust/prime/`.
 For RQ4, `bench/rust/match.py` verifies the original trials in `bench/rust/validation/` and the replications in `bench/rust/prime/` and `bench/rust/taco/`.
 Each directory contains the run records and a summary by graph for each worker count.
+The single-core comparisons in @tab:rust-contest use `bench/rust/external/` and its `10s/` subdirectory.
+The checker `bench/rust/contest_report.py` verifies witnesses, trial schedules, and graph hashes.
+The GPU comparison and the checker for @tab:gpu are in `bench/rust/portfolio/` and `bench/rust/portfolio.py`.
 The separate four-worker trials and instructions for obtaining the seven networks are in `bench/rust/diagnostics/`.
 // Building and testing the Rust solver (eight unit tests plus 19 CLI tests in `tests/test_cliquefox.py`) uses Cargo and Python~3 (`make test`); the C++23 reference uses `make test-reference`.
-Run `make test` for Rust and `make test-reference` for the C++23 reference.
+// Run `make test` for Rust and `make test-reference` for the C++23 reference.
+Test the Rust solver with `make test` and the C++ reference with `make test-reference`.
 The independent checker in `bench/rust/proof.py` reconstructs upper bounds from the graph without consulting benchmark targets.
 ]
 
+#pagebreak(weak: true)
 = Conclusion <sec:conclusion>
 We presented #fox, a structure-aware maximum clique heuristic that pairs fast graph profiling and lightweight structural detection with five specialized sub-engines guarded by explicit witness and overflow invariants.
 Across 121 #np graphs at 1.0~s with one worker, frozen C++ #fox (`2d28777`) matches 104 of 121 reference targets by median against saved #numvc (79), #fastw (53), and #amc (21) runs, winning on 36 graphs and losing on two against #numvc (+70 total median vertices).
@@ -970,7 +1077,10 @@ On the 17 selected missed graphs, extending the budget from 1.0~s to 10.0~s rais
 The original Rust port reached 2,188 targets in 2,420 paired runs, compared with 2,184 for the C++ reference.
 // The Rust solver now also reports when an upper bound certifies the returned clique and can reduce large sparse inputs before search.
 On the same host, the updated Rust solver reached 2,185 targets versus 2,187 for C++.
+With one core per configuration, Rust `1dd2338` reached 117 targets by majority at 10~s, compared with 91 for LibMVC-#numvc.
 In a separate four-worker trial with one seed per graph, optional branch and bound increased the number of verified optima from 30 to 59.
-Future work includes evaluating sparse search on larger networks, comparing multi-worker external baselines on isolated hardware, and closing the remaining gaps on `C2000.9` and `frb100-40`.
+// Future work includes evaluating sparse search on larger networks, comparing multi-worker external baselines on isolated hardware, and closing the remaining gaps on `C2000.9` and `frb100-40`.
+One 600~s hybrid run matched the lower bound of 80 on `C2000.9`, and another reached 98 of 100 vertices on `frb100-40`.
+Future work includes measuring how often these runs succeed, evaluating larger sparse networks, and comparing multi-worker baselines on isolated hardware.
 
 #bibliography("cliquefox.bib", style: "ieee", title: "References")

@@ -109,6 +109,8 @@ Wall-clock results vary across runs.
 
 ## Longer budgets
 
+In the [ten-second comparison](10s/), CliqueFox reached 117 targets by majority and LibMVC-NuMVC reached 91.
+
 Set `CONTEST_SECONDS` to a positive integer to repeat the same graph, seed, CPU and solver schedule with a longer wall-clock limit.
 For example, these commands reuse the prepared binaries and inputs and store a separate ten-second run under `target/contest/10s/`.
 

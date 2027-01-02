@@ -19,7 +19,7 @@ fn solve_dense(
     end: Instant,
     id_map: Option<&[usize]>,
     seed: &[usize],
-) -> (Vec<usize>, Proof) {
+) -> Result<(Vec<usize>, Proof), &'static str> {
     let profile = Instant::now();
     let n = g.n;
     let edges = g.degree.iter().sum::<usize>() / 2;
@@ -31,7 +31,11 @@ fn solve_dense(
     } else {
         (squares / n as f64 - mean * mean).max(0.).sqrt() / mean
     };
-    let auto = opts.mode == Mode::Auto;
+    #[cfg(feature = "cuda")]
+    let cuda = opts.cuda;
+    #[cfg(not(feature = "cuda"))]
+    let cuda = false;
+    let auto = opts.mode == Mode::Auto || cuda;
     let long = auto && opts.budget.as_secs() >= 30;
     let mut local_opts_mode = opts.mode;
     if auto {
@@ -55,13 +59,15 @@ fn solve_dense(
     } else {
         None
     };
-    let groups = if auto && !complete && edges > 0 && triples.is_none() && density >= 0.5 {
+    let groups = if auto && !complete && edges > 0 && triples.is_none() && (cuda || density >= 0.5)
+    {
         groups::Groups::detect(g, end)
     } else {
         None
     };
     let now = Instant::now();
-    let overlap = if auto
+    let overlap = if (!cuda || opts.threads > 1)
+        && auto
         && !complete
         && edges > 0
         && groups.is_none()
@@ -84,7 +90,13 @@ fn solve_dense(
                 && density >= 0.4
                 && cv < 0.2
                 && n * n.saturating_sub(1) / 2 - edges <= 300000));
-    let plan = if n == 0 {
+    let plan = if cuda && n > 0 && !complete && edges > 0 {
+        if groups.is_some() {
+            "cuda"
+        } else {
+            "cuda-dense"
+        }
+    } else if n == 0 {
         "empty"
     } else if edges == 0 {
         "edgeless"
@@ -189,6 +201,15 @@ fn solve_dense(
             repair::search(w, &shared_comp, interval);
         }
     };
+    #[cfg(feature = "cuda")]
+    if cuda && n > 0 && edges > 0 && !complete {
+        return groups::cuda::search(groups.as_ref(), g, opts, start, end, heuristic).map_err(
+            |e| {
+                eprintln!("{e}");
+                "CUDA search failed"
+            },
+        );
+    }
     let (mut result, proof) =
         parallel::portfolio_mapped(g, &eff_opts, start, end, id_map, seed, |w| {
             if exact::after_heuristic(w, opts.exact, heuristic) {
@@ -200,7 +221,7 @@ fn solve_dense(
             *v = map[*v];
         }
     }
-    (result, proof)
+    Ok((result, proof))
 }
 
 fn solve_sparse(
@@ -251,7 +272,7 @@ fn solve_sparse(
         }
         let dense = g.induced_dense(&surviving)?;
         let (sub_best, sub_proof) =
-            solve_dense(&dense, opts, start, end, Some(&surviving), &seed_best);
+            solve_dense(&dense, opts, start, end, Some(&surviving), &seed_best)?;
         let proof = match sub_proof {
             Proof::None | Proof::BranchBound => sub_proof,
             _ => Proof::CorePeeling,
@@ -312,17 +333,14 @@ fn solve(opts: Options) -> Result<(), &'static str> {
         InputGraph::read(std::fs::File::open(&opts.path).map_err(|_| "cannot open graph")?)?;
     let (mut result, proof) = match input {
         #[cfg(feature = "cuda")]
-        InputGraph::Dense(g) if opts.cuda => {
-            let groups = groups::Groups::detect(&g, end)
-                .ok_or("CUDA requires a grouped graph and time for detection")?;
-            groups.cuda_search(&g, &opts, start, end).map_err(|e| {
-                eprintln!("{e}");
-                "CUDA search failed"
-            })?
+        InputGraph::Dense(ref g) if opts.cuda && g.n > graph::REPAIR_LIMIT => {
+            return Err("CUDA supports at most 4096 vertices");
         }
         #[cfg(feature = "cuda")]
-        InputGraph::Sparse(_) if opts.cuda => return Err("CUDA requires a dense grouped graph"),
-        InputGraph::Dense(g) => solve_dense(&g, &opts, start, end, None, &[]),
+        InputGraph::Sparse(_) if opts.cuda => {
+            return Err("CUDA requires a bitset graph with at most 4096 vertices");
+        }
+        InputGraph::Dense(g) => solve_dense(&g, &opts, start, end, None, &[])?,
         InputGraph::Sparse(s) => solve_sparse(&s, &opts, start, end)?,
     };
     result.sort_unstable();
@@ -344,7 +362,9 @@ fn main() -> ExitCode {
     if args.len() == 1 && args.peek().map(String::as_str) == Some("--help") {
         println!("{}", parallel::USAGE);
         #[cfg(feature = "cuda")]
-        println!("--cuda: grouped search on device 0 plus N-1 CPU workers with --threads N");
+        println!(
+            "--cuda: device 0 and N-1 CPU workers, up to 4096 vertices. --mode cooperative shares grouped assignments"
+        );
         return ExitCode::SUCCESS;
     }
     match Options::parse(&mut args).and_then(solve) {
