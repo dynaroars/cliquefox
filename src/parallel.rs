@@ -2,10 +2,51 @@ use crate::{Graph, Rng};
 use std::{
     sync::{
         Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering::*},
+        atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering::*},
     },
     time::{Duration, Instant},
 };
+
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Proof {
+    None = 0,
+    Empty = 1,
+    Edgeless = 2,
+    Complete = 3,
+    DegreeBound = 4,
+    Bipartite = 5,
+    Partition = 6,
+    CorePeeling = 7,
+}
+
+impl Proof {
+    pub fn from_u8(v: u8) -> Self {
+        match v {
+            1 => Self::Empty,
+            2 => Self::Edgeless,
+            3 => Self::Complete,
+            4 => Self::DegreeBound,
+            5 => Self::Bipartite,
+            6 => Self::Partition,
+            7 => Self::CorePeeling,
+            _ => Self::None,
+        }
+    }
+
+    pub fn label(self) -> Option<&'static str> {
+        match self {
+            Self::None => None,
+            Self::Empty => Some("empty"),
+            Self::Edgeless => Some("edgeless"),
+            Self::Complete => Some("complete"),
+            Self::DegreeBound => Some("degree-bound"),
+            Self::Bipartite => Some("bipartite"),
+            Self::Partition => Some("partition"),
+            Self::CorePeeling => Some("core-peeling"),
+        }
+    }
+}
 
 pub const USAGE: &str = "CliqueFox (maximum clique heuristic)\nusage: cliquefox GRAPH.dimacs [--time] SECONDS [[--seed] SEED] [--threads N] [--mode independent|cooperative|adaptive|fresh|auto] [--trace] [--diagnostics]\ndefaults: --threads 1 --mode auto";
 #[derive(Clone, Copy, PartialEq)]
@@ -16,16 +57,22 @@ pub enum Mode {
     Adaptive,
     Fresh,
 }
+#[derive(Clone)]
 pub struct Options {
     pub path: String,
     pub budget: Duration,
     pub threads: usize,
     pub mode: Mode,
     seed: u64,
-    trace: bool,
+    pub trace: bool,
     diagnostics: bool,
 }
 impl Options {
+    pub fn with_mode(&self, mode: Mode) -> Self {
+        let mut copy = self.clone();
+        copy.mode = mode;
+        copy
+    }
     pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Self, &'static str> {
         let path = args.next().ok_or("missing graph path")?;
         let (mut time, mut seed, mut threads, mut mode) = (None, None, None, None);
@@ -93,13 +140,16 @@ pub fn ids(v: &[usize]) -> Vec<usize> {
 }
 
 // Only improving publishers take the lock. Readers copy the whole witness under it.
-struct Shared {
+struct Shared<'a> {
     best: Mutex<Vec<usize>>,
     size: AtomicUsize,
     solved: AtomicBool,
+    proven: AtomicU8,
     imports: AtomicUsize,
     start: Instant,
     trace: bool,
+    trace_floor: usize,
+    id_map: Option<&'a [usize]>,
 }
 #[derive(Default)]
 struct Log {
@@ -115,7 +165,7 @@ pub struct Worker<'a> {
     pub index: usize,
     pub best: Vec<usize>,
     pub fresh: bool,
-    shared: &'a Shared,
+    shared: &'a Shared<'a>,
     patience: usize,
     remaining: usize,
     log: Option<Log>,
@@ -126,6 +176,25 @@ impl Worker<'_> {
     }
     pub fn stop_all(&self) {
         self.shared.solved.store(true, Release)
+    }
+    pub fn prove(&mut self, proof: Proof) {
+        self.publish();
+        let s = self.shared;
+        {
+            let best = s.best.lock().unwrap();
+            if self.best.len() == best.len() && proof != Proof::None {
+                let _ = s
+                    .proven
+                    .compare_exchange(Proof::None as u8, proof as u8, Release, Relaxed);
+            }
+        }
+        self.stop_all();
+    }
+    pub fn map_ids(&self, v: &[usize]) -> Vec<usize> {
+        match self.shared.id_map {
+            Some(m) => v.iter().map(|&x| m[x] + 1).collect(),
+            None => ids(v),
+        }
     }
     pub fn reached(&self, bound: usize) -> bool {
         self.shared.size.load(Relaxed) == bound
@@ -160,12 +229,12 @@ impl Worker<'_> {
         }
         best.clone_from(&self.best);
         s.size.store(size, Release);
-        if s.trace {
+        if s.trace && size > s.trace_floor {
             let elapsed = s.start.elapsed().as_secs_f64();
             // Format before writing to unbuffered stderr. A trace is one record.
             let line = format!(
                 r#"{{"elapsed_s":{elapsed},"value":{size},"witness":{:?}}}"#,
-                ids(&self.best)
+                self.map_ids(&self.best)
             );
             eprintln!("{line}");
         }
@@ -205,27 +274,37 @@ impl Worker<'_> {
             return;
         }
         log.last = decile;
+        let raw = current();
+        let verts = match self.shared.id_map {
+            Some(m) => raw.into_iter().map(|v| m[v - 1] + 1).collect(),
+            None => raw,
+        };
         log.samples.push(format!(
-            r#"{{"decile":{decile},"elapsed_s":{elapsed},"phase":"{phase}","current":{:?}}}"#,
-            current()
+            r#"{{"decile":{decile},"elapsed_s":{elapsed},"phase":"{phase}","current":{verts:?}}}"#
         ));
     }
 }
 
-pub fn portfolio(
+pub fn portfolio_mapped(
     graph: &Graph,
     opts: &Options,
     start: Instant,
     deadline: Instant,
+    id_map: Option<&[usize]>,
+    trace_floor: usize,
+    floor_witness: Option<&[usize]>,
     search: impl Fn(&mut Worker) + Sync,
-) -> Vec<usize> {
+) -> (Vec<usize>, Proof) {
     let shared = Shared {
         best: Mutex::default(),
         size: AtomicUsize::new(0),
         solved: AtomicBool::new(false),
+        proven: AtomicU8::new(Proof::None as u8),
         imports: AtomicUsize::new(0),
         start,
         trace: opts.trace,
+        trace_floor,
+        id_map,
     };
     let run = |index: usize| {
         let patience = match opts.mode {
@@ -246,13 +325,17 @@ pub fn portfolio(
             fresh: false,
         };
         search(&mut w);
+        let verts = match floor_witness {
+            Some(f) if f.len() > w.best.len() => ids(f),
+            _ => w.map_ids(&w.best),
+        };
         w.log.map(|log| {
             format!(
                 r#"{{"worker":{index},"fresh":{},"events":[{}],"samples":[{}],"vertices":{:?}}}"#,
                 w.fresh,
                 log.events.join(","),
                 log.samples.join(","),
-                ids(&w.best)
+                verts
             )
         })
     };
@@ -271,5 +354,6 @@ pub fn portfolio(
             shared.imports.load(Relaxed)
         )
     }
-    shared.best.into_inner().unwrap()
+    let proof = Proof::from_u8(shared.proven.load(Acquire));
+    (shared.best.into_inner().unwrap(), proof)
 }

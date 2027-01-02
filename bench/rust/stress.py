@@ -90,8 +90,12 @@ def valid(binary, path, i, cpus):
     result = json.loads(p.stdout)
     vs = result["vertices"]
     check_clique(vs, adj)
-    if result != {"status": "heuristic", "vertices": sorted(vs), "value": len(vs)} or bool(vs) != (
-        len(adj) > 1
+    if (
+        result["status"] not in ("heuristic", "optimal")
+        or result["vertices"] != sorted(vs)
+        or result["value"] != len(vs)
+        or set(result.keys()) != {"status", "vertices", "value"}
+        or bool(vs) != (len(adj) > 1)
     ):
         raise ValueError(result)
     logs = [json.loads(line) for line in p.stderr.splitlines() if line.startswith("{")]

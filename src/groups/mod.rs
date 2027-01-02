@@ -2,7 +2,7 @@
 //! All local values are translated back through vertex before publication.
 mod cost;
 use crate::{
-    Graph, Worker,
+    Graph, Proof, Worker,
     graph::{bits, intersection},
     rng::nth_bit,
 };
@@ -234,6 +234,8 @@ struct Assignment<'a> {
     deg: Vec<usize>,
     mask: Vec<u64>,
     active: [u32; 64],
+    active64: [u64; 128],
+    use_active64: bool,
     slots: Vec<[u16; 64]>,
     conflicts: Vec<Edge>,
     cost: Vec<[Block; 2]>,
@@ -247,6 +249,8 @@ impl<'a> Assignment<'a> {
             deg: vec![0; n],
             mask: vec![0; n],
             active: [0; 64],
+            active64: [0; 128],
+            use_active64: sys.blocked.is_empty() && sys.d <= 64 && n <= 128,
             slots: vec![[0; 64]; n],
             conflicts: Vec::with_capacity(n * 2),
             cost: vec![[Block::default(); 2]; n],
@@ -314,6 +318,21 @@ impl<'a> Assignment<'a> {
                 for j in bits(active) {
                     self.add_edge(g, j);
                 }
+            }
+        } else if self.use_active64 {
+            self.active64[g] = 1u64 << v;
+            if cost > 0 {
+                let mut left = cost;
+                for (j, (&h, &mask)) in group.neighbors.iter().zip(group.row(v)).enumerate() {
+                    if mask & self.active64[h] != 0 {
+                        self.add_edge(g, j);
+                        left -= 1;
+                        if left == 0 {
+                            break;
+                        }
+                    }
+                }
+                debug_assert_eq!(left, 0);
             }
         } else if cost > 0 {
             let mut left = cost;
@@ -520,7 +539,7 @@ impl Groups {
                 s.extract(w);
             }
             if w.best.len() == count {
-                w.stop_all();
+                w.prove(Proof::Partition);
                 return true;
             }
             if step == 2048 && w.best.len() * 2 < count {

@@ -1,6 +1,6 @@
 //! Feasible clique search. Each phase alternates growth, plateau swaps and perturbation.
 use crate::{
-    Graph, Rng, Worker,
+    Graph, Proof, Rng, Worker,
     graph::{bits, intersection, vertices},
     rng::nth_bit,
 };
@@ -320,7 +320,7 @@ pub fn search(w: &mut Worker, rank: &[usize], overlap: &[usize], end: Instant) -
         s.id += 1;
         s.grow(w, mode, overlap, end);
         if w.best.len() == bound {
-            w.stop_all();
+            w.prove(Proof::DegreeBound);
             return true;
         }
         let mut steps = 0;

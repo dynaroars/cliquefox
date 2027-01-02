@@ -46,11 +46,18 @@ def verify_graph(item):
                     raise ValueError((name, clique))
                 mask |= 1 << v
             previous, best = t, len(clique)
-        if not best or row["final"] != {
-            "status": "heuristic",
-            "value": best,
-            "vertices": sorted(row["trace"][-1]["witness"]),
-        }:
+        if not best or row["final"] not in (
+            {
+                "status": "heuristic",
+                "value": best,
+                "vertices": sorted(row["trace"][-1]["witness"]),
+            },
+            {
+                "status": "optimal",
+                "value": best,
+                "vertices": sorted(row["trace"][-1]["witness"]),
+            },
+        ):
             raise ValueError(row["final"])
     return sum(len(r["trace"]) for r in rows)
 

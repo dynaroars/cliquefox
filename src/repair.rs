@@ -1,10 +1,24 @@
 //! Weighted conflict repair on the complement in compressed sparse row order.
-use crate::{Worker, graph::bits};
-use std::time::Instant;
+use crate::{Proof, Worker, graph::bits};
+use std::{sync::OnceLock, time::Instant};
 const NONE: usize = usize::MAX;
 const IN: u32 = 1 << 31;
 const UNCHANGED: u32 = 1 << 30;
 const COST: u32 = UNCHANGED - 1;
+
+pub struct SharedComplement {
+    graph: OnceLock<Option<Complement>>,
+    bipartite: OnceLock<bool>,
+}
+impl SharedComplement {
+    pub fn new() -> Self {
+        Self {
+            graph: OnceLock::new(),
+            bipartite: OnceLock::new(),
+        }
+    }
+}
+
 struct Complement {
     head: Vec<usize>,
     neighbor: Vec<u16>,
@@ -126,8 +140,7 @@ impl Complement {
                 w.best = (0..n)
                     .filter(|&v| (side[v] == 1) == (parent[v] == NONE))
                     .collect();
-                w.publish();
-                w.stop_all();
+                w.prove(Proof::Bipartite);
                 return true;
             }
             while end != NONE {
@@ -151,8 +164,8 @@ struct Vertex {
     selected: bool,
     changed: bool,
 }
-struct State {
-    graph: Complement,
+struct State<'a> {
+    graph: &'a Complement,
     vertices: Vec<Vertex>,
     cost: Vec<u32>,
     age: Vec<u32>,
@@ -164,7 +177,7 @@ struct State {
     dirty: u64,
     minima: Vec<u32>,
 }
-impl State {
+impl State<'_> {
     fn flip(&mut self, u: usize, step: u32) {
         let add = !self.vertices[u].selected;
         self.vertices[u].selected = add;
@@ -335,21 +348,20 @@ fn cheapest(cost: &[u32], age: &[u32]) -> Option<usize> {
     }
     best
 }
-pub fn search(w: &mut Worker, interval: usize) {
+pub fn search(w: &mut Worker, shared: &SharedComplement, interval: usize) {
     let n = w.graph.n;
     let profile = w.index % 4;
     if w.graph.degree.iter().all(|d| *d == n - 1) {
         w.best = (0..n).collect();
-        w.publish();
-        w.stop_all();
+        w.prove(Proof::Complete);
         return;
     }
-    let Some(graph) = Complement::build(w) else {
+    let Some(graph) = shared.graph.get_or_init(|| Complement::build(w)).as_ref() else {
         return;
     };
     let m = graph.ends.len();
     let age = (0..n).map(|_| w.rng.index(n) as u32).collect();
-    if m <= 6 * n && graph.bipartite(w) {
+    if m <= 6 * n && *shared.bipartite.get_or_init(|| graph.bipartite(w)) {
         return;
     }
     let sparse = n >= 512 && m <= 6 * n;
@@ -390,20 +402,44 @@ pub fn search(w: &mut Worker, interval: usize) {
         minima: vec![IN; blocks],
     };
     if !sparse && w.best.len() <= 2 {
-        let mut order: Vec<_> = (0..n).collect();
-        if profile == 2 {
-            for i in (1..n).rev() {
-                order.swap(i, w.rng.index(i + 1));
-            }
-        } else {
-            let key = |v: usize| (std::cmp::Reverse(w.graph.degree[v]), s.age[v]);
-            crate::graph::rank_ties(&mut order, |u, v| key(u) < key(v));
-        }
+        // Greedy independent set in the complement, choosing minimum residual degree.
+        let mut rem_deg: Vec<usize> = (0..n)
+            .map(|v| s.graph.head[v + 1] - s.graph.head[v])
+            .collect();
+        let mut alive = vec![true; n];
+        let mut left = n;
         w.best.clear();
-        for v in order {
-            if s.vertices[v].conflicts == 0 {
-                s.flip(v, 0);
-                w.best.push(v)
+        while left > 0 {
+            let mut pick = None;
+            let mut best_d = usize::MAX;
+            let mut best_a = u32::MAX;
+            for v in 0..n {
+                if !alive[v] {
+                    continue;
+                }
+                let d = rem_deg[v];
+                if d < best_d || (d == best_d && s.age[v] < best_a) {
+                    best_d = d;
+                    best_a = s.age[v];
+                    pick = Some(v);
+                }
+            }
+            let Some(u) = pick else { break };
+            s.flip(u, 0);
+            w.best.push(u);
+            alive[u] = false;
+            left -= 1;
+            let range = s.graph.range(u);
+            for &v in &s.graph.neighbor[range] {
+                let v = v as usize;
+                if alive[v] {
+                    alive[v] = false;
+                    left -= 1;
+                    let r2 = s.graph.range(v);
+                    for &z in &s.graph.neighbor[r2] {
+                        rem_deg[z as usize] = rem_deg[z as usize].saturating_sub(1);
+                    }
+                }
             }
         }
     } else {
@@ -425,7 +461,7 @@ pub fn search(w: &mut Worker, interval: usize) {
                 w.publish();
             }
             if w.best.len() == n {
-                w.stop_all();
+                w.prove(Proof::Complete);
                 return;
             }
             dropped = NONE;

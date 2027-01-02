@@ -1,7 +1,8 @@
 # CliqueFox
 
 [CliqueFox](src/) searches an ASCII DIMACS graph for a maximum clique and returns a feasible clique in JSON.
-It reports a heuristic result even when it can establish optimality.
+It reports `"status":"optimal"` (with `proven=<reason>` on standard error) when it proves optimality via an empty, edgeless, or complete graph, a degree bound, exact bipartite matching on the complement, a full independent-set partition, or exact k-core peeling.
+Otherwise it reports `"status":"heuristic"`.
 The default solver uses Rust 2024 and the standard library.
 Build with Cargo and Make from the repository root.
 
@@ -33,8 +34,14 @@ It adds one compatible vertex per triangle to reconstruct a clique.
 On fairly regular graphs of moderate density, automatic mode can rank vertices by how few neighbors they share with adjacent vertices relative to their degrees.
 When the ranking is available, the search alternates between growth based on low overlap, degree, and penalties.
 The ranking uses only the graph and takes at most about one eighth of the remaining search budget.
-On dense graphs, CliqueFox can repair conflicts between selected vertices using the complement graph.
-If this search finds a bipartite complement with at most six times as many edges as vertices, it uses maximum matching to recover a maximum clique when time permits.
+On dense graphs, CliqueFox can repair conflicts between selected vertices using a complement graph shared across repair workers.
+The complement check runs once per search: if the complement is bipartite with at most six times as many edges as vertices, it uses maximum matching to recover a maximum clique when time permits.
+Before repair starts on graphs below 0.85 density, it spends at most 50 ms (or a fifth of the remaining budget) in feasible swap search, then initializes repair with a minimum-residual-complement-degree greedy pass when starting from a small clique.
+
+For graphs with more than 4,096 vertices, CliqueFox loads edges into compressed sparse row storage, computes an initial greedy clique, and iteratively peels vertices with residual degree below that bound.
+If the residual core is empty, the clique is optimal (`proven=core-peeling`).
+If the residual core has at most 4,096 vertices, CliqueFox hands it off to the dense solver while mapping all vertex IDs back to the original graph.
+Larger cores use multi-worker sparse local search with periodic peeling checks.
 
 Outside the two structural searches, automatic mode reserves the last worker for fresh starts when at least two workers are available.
 This worker runs the swap search without weighted repair.

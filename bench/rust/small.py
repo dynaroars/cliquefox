@@ -33,8 +33,10 @@ def check(case):
         )
     answer = json.loads(result.stdout)
     vertices = answer["vertices"]
-    if n > core and "plan=dense-repair" not in result.stderr:
-        raise ValueError(result.stderr)
+    if n > core:
+        expected_plan = "plan=complete" if len(edges) == n * (n - 1) // 2 else "plan=dense-repair"
+        if expected_plan not in result.stderr:
+            raise ValueError(result.stderr)
     if not (
         len(vertices) == len(set(vertices)) == answer["value"] == expected
         and all(1 <= v <= n for v in vertices)

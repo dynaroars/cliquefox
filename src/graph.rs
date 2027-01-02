@@ -1,4 +1,34 @@
+use crate::sparse::{SparseBuilder, SparseGraph};
 use std::{io::Read, time::Instant};
+
+pub const DENSE_LIMIT: usize = 4096;
+
+pub enum InputGraph {
+    Dense(Graph),
+    Sparse(SparseGraph),
+}
+
+enum InputBuilder {
+    Dense(Graph),
+    Sparse(SparseBuilder),
+}
+
+impl InputBuilder {
+    fn n(&self) -> usize {
+        match self {
+            Self::Dense(g) => g.n,
+            Self::Sparse(s) => s.n(),
+        }
+    }
+    #[inline]
+    fn add(&mut self, u: usize, v: usize) {
+        match self {
+            Self::Dense(g) => g.add(u, v),
+            Self::Sparse(s) => s.add(u, v),
+        }
+    }
+}
+
 pub struct Graph {
     pub n: usize,
     pub words: usize,
@@ -36,6 +66,22 @@ pub fn intersection(a: &[u64], b: &[u64]) -> usize {
 }
 
 impl Graph {
+    pub fn empty() -> Self {
+        Self {
+            n: 0,
+            words: 0,
+            last: 0,
+            edges: Vec::new(),
+            degree: Vec::new(),
+        }
+    }
+    pub fn with_capacity(n: usize) -> Result<Self, &'static str> {
+        Self::new(n)
+    }
+    #[inline]
+    pub fn add_edge(&mut self, u: usize, v: usize) {
+        self.add(u, v)
+    }
     fn new(n: usize) -> Result<Self, &'static str> {
         let words = n.div_ceil(64);
         let mut edges = Vec::new();
@@ -79,7 +125,47 @@ impl Graph {
 
     // Reuse a bounded input buffer, retaining a partial record across reads.
     // A FIFO may have a single writer, so never reopen the input.
-    pub fn read(mut file: impl Read) -> Result<Self, &'static str> {
+    #[cfg(test)]
+    pub fn read(file: impl Read) -> Result<Self, &'static str> {
+        match InputGraph::read_inner(file, true)? {
+            InputGraph::Dense(g) => Ok(g),
+            InputGraph::Sparse(_) => unreachable!(),
+        }
+    }
+
+    pub fn overlap(&self, cutoff: Instant) -> Vec<usize> {
+        let mut score = vec![0.; self.n];
+        for (u, s) in score.iter_mut().enumerate() {
+            if u % 16 == 0 && Instant::now() >= cutoff {
+                return Vec::new();
+            }
+            let row = self.row(u);
+            let (mut common, mut degrees) = (0, 0);
+            for v in vertices(row) {
+                common += intersection(row, self.row(v));
+                degrees += self.degree[v];
+            }
+            *s = common as f64 / self.degree[u].max(1) as f64 - degrees as f64 / self.n as f64;
+        }
+        if score.iter().sum::<f64>() > 0. {
+            return Vec::new();
+        }
+        let mut order: Vec<_> = (0..self.n).collect();
+        rank_ties(&mut order, |u, v| score[u] < score[v]);
+        let mut rank = vec![0; self.n];
+        for (i, v) in order.into_iter().enumerate() {
+            rank[v] = i;
+        }
+        rank
+    }
+}
+
+impl InputGraph {
+    pub fn read(file: impl Read) -> Result<Self, &'static str> {
+        Self::read_inner(file, false)
+    }
+
+    fn read_inner(mut file: impl Read, force_dense: bool) -> Result<Self, &'static str> {
         let mut buf = vec![0u8; 128 * 1024];
         let mut used = 0;
         let mut result = None;
@@ -101,7 +187,13 @@ impl Graph {
             } else {
                 continue;
             };
-            Self::records(&buf[..end], &mut result, &mut declared, &mut count)?;
+            Self::records(
+                &buf[..end],
+                &mut result,
+                &mut declared,
+                &mut count,
+                force_dense,
+            )?;
             if n == 0 {
                 break;
             }
@@ -111,14 +203,18 @@ impl Graph {
         if count != declared {
             eprintln!("warning: DIMACS header declares {declared} edges, read {count}")
         }
-        result.ok_or("missing DIMACS header")
+        match result.ok_or("missing DIMACS header")? {
+            InputBuilder::Dense(g) => Ok(Self::Dense(g)),
+            InputBuilder::Sparse(s) => Ok(Self::Sparse(s.finish()?)),
+        }
     }
 
     fn records(
         mut data: &[u8],
-        result: &mut Option<Self>,
+        result: &mut Option<InputBuilder>,
         declared: &mut usize,
         count: &mut usize,
+        force_dense: bool,
     ) -> Result<(), &'static str> {
         loop {
             while data.first().is_some_and(|&x| x <= b' ') {
@@ -147,7 +243,11 @@ impl Graph {
                     }
                     let n = number(&mut data)?;
                     *declared = number(&mut data)?;
-                    *result = Some(Self::new(n)?);
+                    *result = Some(if force_dense || n <= DENSE_LIMIT {
+                        InputBuilder::Dense(Graph::new(n)?)
+                    } else {
+                        InputBuilder::Sparse(SparseBuilder::new(n, *declared)?)
+                    });
                     "invalid DIMACS header"
                 }
                 b'e' => {
@@ -155,7 +255,7 @@ impl Graph {
                     loop {
                         let u = number(&mut data)?.wrapping_sub(1);
                         let v = number(&mut data)?.wrapping_sub(1);
-                        if u >= g.n || v >= g.n {
+                        if u >= g.n() || v >= g.n() {
                             return Err("invalid DIMACS edge");
                         }
                         g.add(u, v);
@@ -176,32 +276,6 @@ impl Graph {
             }
         }
         Ok(())
-    }
-
-    pub fn overlap(&self, cutoff: Instant) -> Vec<usize> {
-        let mut score = vec![0.; self.n];
-        for (u, s) in score.iter_mut().enumerate() {
-            if u % 16 == 0 && Instant::now() >= cutoff {
-                return Vec::new();
-            }
-            let row = self.row(u);
-            let (mut common, mut degrees) = (0, 0);
-            for v in vertices(row) {
-                common += intersection(row, self.row(v));
-                degrees += self.degree[v];
-            }
-            *s = common as f64 / self.degree[u].max(1) as f64 - degrees as f64 / self.n as f64;
-        }
-        if score.iter().sum::<f64>() > 0. {
-            return Vec::new();
-        }
-        let mut order: Vec<_> = (0..self.n).collect();
-        rank_ties(&mut order, |u, v| score[u] < score[v]);
-        let mut rank = vec![0; self.n];
-        for (i, v) in order.into_iter().enumerate() {
-            rank[v] = i;
-        }
-        rank
     }
 }
 

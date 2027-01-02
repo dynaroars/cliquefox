@@ -10,10 +10,11 @@ import unittest
 
 
 BINARY = Path(os.environ.get('CLIQUEFOX_BINARY', Path(__file__).resolve().parents[1] / 'target/release/cliquefox')).resolve()
+IS_REFERENCE = BINARY.name == 'cliquefox-cpp'
 
 
 class CliqueFoxTests(unittest.TestCase):
-    def solve(self, n, edges, mode, threads=1, plan=None, seconds=0.05, repair_worker=None):
+    def solve(self, n, edges, mode, threads=1, plan=None, seconds=0.05, repair_worker=None, expected_status=None, expected_proof=None):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'graph.dimacs'
             path.write_text(f'p edge {n} {len(edges)}\n' +
@@ -34,6 +35,14 @@ class CliqueFoxTests(unittest.TestCase):
         answer = json.loads(result.stdout)
         verify(answer['vertices'])
         self.assertEqual(answer['value'], len(answer['vertices']))
+        if IS_REFERENCE:
+            self.assertEqual(answer['status'], 'heuristic')
+        else:
+            self.assertIn(answer['status'], ('heuristic', 'optimal'))
+            if expected_status is not None:
+                self.assertEqual(answer['status'], expected_status)
+            if expected_proof is not None:
+                self.assertIn(f'proven={expected_proof}', result.stderr)
         workers = [json.loads(line) for line in result.stderr.splitlines() if line.startswith('{')]
         self.assertEqual(len(workers), threads)
         if repair_worker is not None:
@@ -81,11 +90,11 @@ class CliqueFoxTests(unittest.TestCase):
         # With no search time, complete the initial witness across word boundaries.
         vertices = list(range(1, 130))
         edges = set(combinations(vertices, 2))
-        self.assertEqual(self.solve(129, edges, 'auto', seconds=0)[0], len(vertices))
+        self.assertEqual(self.solve(129, edges, 'auto', seconds=0, expected_status='optimal', expected_proof='complete')[0], len(vertices))
         edges.remove((1, 129))
         self.assertEqual(self.solve(129, edges, 'auto', threads=2, seconds=0)[0], 128)
-        self.assertEqual(self.solve(65, set(), 'auto', seconds=0)[0], 1)
-        self.assertEqual(self.solve(0, set(), 'auto', seconds=0)[0], 0)
+        self.assertEqual(self.solve(65, set(), 'auto', seconds=0, expected_status='optimal', expected_proof='edgeless')[0], 1)
+        self.assertEqual(self.solve(0, set(), 'auto', seconds=0, expected_status='optimal', expected_proof='empty')[0], 0)
 
     def test_partition(self):
         # Each of eight groups is independent. Consecutive groups forbid
@@ -94,13 +103,13 @@ class CliqueFoxTests(unittest.TestCase):
             n = 8 * width
             edges = {(u+1, v+1) for u, v in combinations(range(n), 2)
                      if u // width != v // width and v - u != width}
-            size, _ = self.solve(n, edges, 'auto', plan='grouped')
+            size, _ = self.solve(n, edges, 'auto', plan='grouped', expected_status='optimal', expected_proof='partition')
             self.assertEqual(size, 8)
 
     def test_default_parallel_partition(self):
         edges = {(u+1, v+1) for u, v in combinations(range(64), 2)
                  if u // 8 != v // 8 and v - u != 8}
-        size, roles = self.solve(64, edges, None, 2, plan='grouped')
+        size, roles = self.solve(64, edges, None, 2, plan='grouped', expected_status='optimal', expected_proof='partition')
         self.assertEqual((size, roles), (8, [False, False]))
 
     def test_shuffled_partition(self):
@@ -110,7 +119,7 @@ class CliqueFoxTests(unittest.TestCase):
         rng.shuffle(labels)
         edges = {tuple(sorted((labels[u], labels[v]))) for u, v in combinations(range(n), 2)
                  if u // width != v // width and v - u != width}
-        size, _ = self.solve(n, edges, 'auto', plan='grouped')
+        size, _ = self.solve(n, edges, 'auto', plan='grouped', expected_status='optimal', expected_proof='partition')
         self.assertEqual(size, 8)
 
     def test_infeasible_assignment(self):
@@ -119,7 +128,7 @@ class CliqueFoxTests(unittest.TestCase):
         n = 40
         edges = {(u+1, v+1) for u, v in combinations(range(n), 2)
                  if u // 5 != v // 5 and v >= 15}
-        size, _ = self.solve(n, edges, 'auto', plan='grouped')
+        size, _ = self.solve(n, edges, 'auto', plan='grouped', expected_status='heuristic')
         self.assertEqual(size, 6)
         edges.add((1, 2))
         self.solve(n, edges, 'auto', plan='dense-repair')
@@ -155,7 +164,7 @@ class CliqueFoxTests(unittest.TestCase):
             leaves = labels[4+3*i:7+3*i]
             for u, v in [*combinations(leaves, 2), *zip(leaves, anchors)]:
                 edges.remove(tuple(sorted((u, v))))
-        size, _ = self.solve(n, edges, 'auto', plan='triples')
+        size, _ = self.solve(n, edges, 'auto', plan='triples', expected_status='heuristic')
         self.assertEqual(size, 18)
         # An extra nonedge between triangles violates the reduction.
         edges.remove(tuple(sorted((labels[4], labels[7]))))
@@ -176,7 +185,7 @@ class CliqueFoxTests(unittest.TestCase):
         missing = {(1, 2), (1, 3), (1, 4), (2, 5), (2, 6),
                    (7, 8), (7, 9), (8, 10)}
         edges = set(combinations(range(1, 66), 2)) - missing
-        size, _ = self.solve(65, edges, 'auto', plan='dense-repair')
+        size, _ = self.solve(65, edges, 'auto', plan='dense-repair', expected_status='optimal', expected_proof='bipartite')
         self.assertEqual(size, 61)
 
     def test_sparse_odd_cycle(self):
@@ -231,8 +240,74 @@ class CliqueFoxTests(unittest.TestCase):
             path.write_text(f'p edge 100 {len(edges)}\n' +
                             ''.join(f'e {u} {v}\n' for u, v in edges))
             result = subprocess.run([BINARY, path, '10'],
-                                    capture_output=True, check=True, timeout=3)
-            self.assertEqual(json.loads(result.stdout)['vertices'], list(range(1, 86)))
+                                    capture_output=True, text=True, check=True, timeout=3)
+            out = json.loads(result.stdout)
+            self.assertEqual(out['vertices'], list(range(1, 86)))
+            if not IS_REFERENCE:
+                self.assertEqual(out['status'], 'optimal')
+                self.assertIn('proven=degree-bound', result.stderr)
+
+    def test_sparse_core_peeling_optimal(self):
+        if IS_REFERENCE:
+            return
+        n = 5000
+        edges = set(combinations(range(4981, 4991), 2))
+        edges.update((u, u + 1) for u in range(1, 4980))
+        size, _ = self.solve(n, edges, 'auto', plan='sparse-peel', expected_status='optimal', expected_proof='core-peeling')
+        self.assertEqual(size, 10)
+
+    def test_sparse_dense_core_handoff(self):
+        if IS_REFERENCE:
+            return
+        n = 5000
+        rng = random.Random(314)
+        edges = {p for p in combinations(range(4901, 4961), 2) if rng.random() < 0.7}
+        edges.update((u, u + 1) for u in range(1, 4900))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'sparse_core.dimacs'
+            path.write_text(f'p edge {n} {len(edges)}\n' +
+                            ''.join(f'e {u} {v}\n' for u, v in sorted(edges)))
+            result = subprocess.run([BINARY, path, '0.2', '42', '--threads', '2', '--trace', '--diagnostics'],
+                                    capture_output=True, text=True, check=True, timeout=5)
+        self.assertIn('handoff=dense', result.stderr)
+        ans = json.loads(result.stdout)
+        self.assertTrue(all(4901 <= v <= 4960 for v in ans['vertices']))
+        self.assertTrue(all(p in edges for p in combinations(sorted(ans['vertices']), 2)))
+        last_val = 0
+        for line in result.stderr.splitlines():
+            if not line.startswith('{'):
+                continue
+            rec = json.loads(line)
+            if 'witness' in rec:
+                self.assertGreater(rec['value'], last_val)
+                last_val = rec['value']
+                self.assertTrue(all(p in edges for p in combinations(sorted(rec['witness']), 2)))
+            else:
+                self.assertTrue(all(p in edges for p in combinations(sorted(rec['vertices']), 2)))
+                for s in rec['samples']:
+                    if s['phase'] == 'swap':
+                        self.assertTrue(all(p in edges for p in combinations(sorted(s['current']), 2)))
+
+    def test_sparse_large_core_ls(self):
+        if IS_REFERENCE:
+            return
+        n = 4200
+        # 200 disjoint K_21 cliques: core remains 4200 > 4096, max_deg = 20.
+        edges = set()
+        for base in range(1, n + 1, 21):
+            edges.update(combinations(range(base, base + 21), 2))
+        size, _ = self.solve(n, edges, 'auto', threads=2, seconds=0.5, plan='sparse-peel', expected_status='optimal')
+        self.assertEqual(size, 21)
+
+    def test_sparse_malformed_inputs(self):
+        if IS_REFERENCE:
+            return
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'bad_sparse.dimacs'
+            for edge in ('0 1', '1 10001', '1x 2'):
+                path.write_text('p edge 10000 1\ne ' + edge + '\n')
+                r = subprocess.run([BINARY, path, '0.01'], capture_output=True, timeout=5)
+                self.assertEqual(r.returncode, 2, edge)
 
     def test_two_worker_hybrid(self):
         rng = random.Random(99)
