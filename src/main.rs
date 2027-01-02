@@ -245,7 +245,7 @@ fn solve_sparse(
     if opts.trace && !seed_best.is_empty() {
         let elapsed = start.elapsed().as_secs_f64();
         let line = format!(
-            r#"{{"elapsed_s":{elapsed},"value":{k},"witness":{:?}}}"#,
+            r#"{{"elapsed_s":{elapsed},"value":{k},"witness":{:?},"publisher":null,"source":"preprocess"}}"#,
             parallel::ids(&seed_best)
         );
         eprintln!("{line}");

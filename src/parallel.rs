@@ -194,6 +194,8 @@ pub struct Worker<'a> {
     pub rng: Rng,
     pub deadline: Instant,
     pub index: usize,
+    /// Search that produced a newly published witness, including host repair.
+    pub source: &'static str,
     pub best: Vec<usize>,
     pub fresh: bool,
     shared: &'a Shared<'a>,
@@ -272,8 +274,10 @@ impl Worker<'_> {
             let elapsed = s.start.elapsed().as_secs_f64();
             // Format before writing to unbuffered stderr. A trace is one record.
             let line = format!(
-                r#"{{"elapsed_s":{elapsed},"value":{size},"witness":{:?}}}"#,
-                self.map_ids(&self.best)
+                r#"{{"elapsed_s":{elapsed},"value":{size},"witness":{:?},"publisher":{},"source":"{}"}}"#,
+                self.map_ids(&self.best),
+                self.index,
+                self.source
             );
             eprintln!("{line}");
         }
@@ -355,6 +359,7 @@ pub fn portfolio_mapped(
         let mut w = Worker {
             graph,
             index,
+            source: "cpu",
             rng: Rng::new(opts.seed.wrapping_add(index as u64)),
             deadline,
             shared: &shared,

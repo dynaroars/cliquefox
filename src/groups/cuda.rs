@@ -169,10 +169,13 @@ impl Groups {
                     pool.extend_from_slice(&row[1..]);
                 }
                 let mut a = self.unpack(row)?;
-                if (1..=2).contains(&a.conflicts.len()) {
-                    a.rescue();
-                }
+                let rescued = (1..=2).contains(&a.conflicts.len()) && a.rescue();
                 if a.extract_into(&mut w.best) {
+                    w.source = if rescued {
+                        "cuda-rescue"
+                    } else {
+                        "cuda-grouped"
+                    };
                     verify(w.graph, &w.best)?;
                     if w.best.len() == n {
                         w.prove(Proof::Partition);
@@ -278,6 +281,7 @@ fn dense(
             .unwrap();
         let clique: Vec<_> = crate::graph::vertices(best).collect();
         verify(w.graph, &clique)?;
+        w.source = "cuda-dense";
         w.consider(&clique);
         Ok(())
     })

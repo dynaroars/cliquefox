@@ -133,6 +133,11 @@ Use `--diagnostics` to write one JSON record per worker to standard error after 
 Each record includes the zero-based worker ID, a `fresh` flag, its final clique (one-based vertex IDs), and a list of local improvements and imports with elapsed seconds.
 On sparse inputs, each worker starts its history with the initial greedy clique, including when a smaller core goes to the bitset solver.
 Use `--trace` for global improvements, or combine both flags and distinguish worker records by the `worker` field.
+Each improvement includes a zero-based `publisher` and a `source`.
+The CPU portfolio uses `cpu`, and sparse preprocessing uses `preprocess` with a null publisher.
+In CUDA runs thread zero publishes `cuda-dense`, `cuda-grouped` or `cuda-rescue`.
+Grouped results include host extraction, and `cuda-rescue` means the host's two-move repair succeeded.
+These fields identify the publishing path, which may have used information shared by other workers.
 Standard error also includes plain text summaries.
 The reader accepts both `p edge` and `p col` headers.
 

@@ -85,6 +85,8 @@ class CliqueFoxTests(unittest.TestCase):
             result = subprocess.run([exe, path, '0', str(2**64 - 1), '--trace'],
                                     capture_output=True, text=True, check=True, timeout=3)
             events = [json.loads(line) for line in result.stderr.splitlines() if line.startswith('{')]
+            if not IS_REFERENCE:
+                self.assertEqual((events[-1]['publisher'], events[-1]['source']), (0, 'cpu'))
             self.assertEqual(sorted(events[-1]['witness']), [1, 2, 3])
             self.assertEqual(events[-1]['value'], json.loads(result.stdout)['value'])
 
@@ -338,6 +340,9 @@ class CliqueFoxTests(unittest.TestCase):
                     logs = [json.loads(x) for x in result.stderr.splitlines() if x.startswith('{')]
                     trace = [r for r in logs if 'witness' in r]
                     self.assertEqual(trace[0]['value'], 2)
+                    self.assertEqual((trace[0]['publisher'], trace[0]['source']), (None, 'preprocess'))
+                    self.assertIn(trace[-1]['publisher'], (0, 1))
+                    self.assertEqual(trace[-1]['source'], 'cpu')
                     self.assertEqual(sorted(trace[-1]['witness']), answer['vertices'])
                     workers = [r for r in logs if 'worker' in r]
                     self.assertEqual([w['fresh'] for w in workers],
