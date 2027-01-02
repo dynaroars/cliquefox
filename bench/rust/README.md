@@ -39,6 +39,7 @@ make test
 RUSTFLAGS="" make test
 python3 bench/rust/small.py
 python3 bench/rust/stress.py target/release/cliquefox
+python3 bench/rust/stress.py target/release/cliquefox --exact
 ```
 
 Each build runs the Rust unit tests and the [CLI tests](../../tests/test_cliquefox.py).
@@ -46,6 +47,8 @@ The frozen C++ reference shares 19 CLI tests.
 The [proof checker](proof.py) checks upper bounds without using reference targets.
 For example, it checks the independent groups on FRB graphs and reconstructs disjoint pairs of nonadjacent vertices on Hamming graphs.
 If it cannot reconstruct a bound, it rejects the claim.
+For `proven=branch-bound` it separately searches for a clique one vertex larger using Python integer masks.
+It stops with a verification error after one million search nodes.
 [Enumeration](small.py) checks every labeled graph on five vertices and all 512 ways to remove edges between two disjoint triples in a complete graph on 12 vertices.
 The six remaining vertices are universal, so we can check the optimum by enumerating subsets of the first six vertices.
 This second family exercises matching on the complement.

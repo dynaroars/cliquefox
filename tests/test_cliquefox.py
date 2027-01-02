@@ -18,12 +18,14 @@ IS_REFERENCE = BINARY.name == 'cliquefox-cpp'
 
 class CliqueFoxTests(unittest.TestCase):
     def solve(self, n, edges, mode, threads=1, plan=None, seconds=0.05,
-              repair_worker=None, expected_status=None, expected_proof=None, order=None):
+              repair_worker=None, expected_status=None, expected_proof=None, order=None, exact=False):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'graph.dimacs'
             path.write_text(f'p edge {n} {len(edges)}\n' +
                             ''.join(f'e {u} {v}\n' for u, v in sorted(edges)))
             flags = ['--mode', mode] if mode else []
+            if exact:
+                flags.append('--exact')
             result = subprocess.run([BINARY, path, str(seconds), '42',
                                      '--threads', str(threads), *flags, '--diagnostics'],
                                     check=True, capture_output=True, text=True, timeout=5)
@@ -407,12 +409,41 @@ class CliqueFoxTests(unittest.TestCase):
             size, _ = self.solve(4097, edges, 'auto', plan='bit-pls', seconds=budget)
             self.assertEqual(size, 750)
 
+    @unittest.skipIf(IS_REFERENCE, "Rust branch and bound")
+    def test_exact_cycle_and_deadline(self):
+        # Odd cycles need three colors, and their largest clique has size two.
+        for n in (7, 67):
+            edges = {(i, i + 1) for i in range(1, n)} | {(1, n)}
+            for threads in (1, 2):
+                size, _ = self.solve(n, edges, 'auto', threads=threads, seconds=0.2,
+                                     exact=True, expected_status='optimal', expected_proof='branch-bound')
+                self.assertEqual(size, 2)
+            size, _ = self.solve(n, edges, 'auto', seconds=0, exact=True, expected_status='heuristic')
+            self.assertEqual(size, 2)
+        p = subprocess.run([BINARY, 'missing', '1', '--exact', '--exact'],
+                           capture_output=True, check=False, text=True, timeout=3)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn('unexpected or repeated argument', p.stderr)
+
+    @unittest.skipIf(IS_REFERENCE, "Rust branch and bound")
+    def test_exact_after_peeling(self):
+        # The initial K5 is outside the remaining bipartite core.
+        # The final proof must retain that K5 across either handoff.
+        for width in (8, 2100):
+            edges = set(combinations(range(1, 6), 2))
+            edges.update((1, v) for v in range(6, 30))
+            # Use a 6-regular bipartite graph to keep the large core sparse.
+            edges.update((40+i, 40+width+(i+j) % width) for i in range(width) for j in range(6))
+            size, _ = self.solve(5000, edges, 'auto', threads=2, seconds=0.3,
+                                 exact=True, expected_status='optimal', expected_proof='branch-bound')
+            self.assertEqual(size, 5)
+
     @unittest.skipIf(IS_REFERENCE, "Rust proof verifier")
     def test_reject_unjustified_proofs(self):
         # A triangle has no upper bound of two. Its edge is a valid witness.
         adj = [0, 12, 10, 6]
         answer = {'status': 'optimal', 'value': 2, 'vertices': [1, 2]}
-        for reason in (None, 'unknown', 'degree-bound', 'core-peeling', 'partition',
+        for reason in (None, 'unknown', 'degree-bound', 'core-peeling', 'branch-bound', 'partition',
                        'bipartite', 'edgeless', 'empty', 'complete'):
             with self.subTest(reason=reason), self.assertRaises(ValueError):
                 check_proof(adj, answer, reason)

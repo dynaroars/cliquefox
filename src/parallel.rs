@@ -18,6 +18,7 @@ pub enum Proof {
     Bipartite = 5,
     Partition = 6,
     CorePeeling = 7,
+    BranchBound = 8,
 }
 
 impl Proof {
@@ -30,6 +31,7 @@ impl Proof {
             5 => Self::Bipartite,
             6 => Self::Partition,
             7 => Self::CorePeeling,
+            8 => Self::BranchBound,
             _ => Self::None,
         }
     }
@@ -44,11 +46,12 @@ impl Proof {
             Self::Bipartite => Some("bipartite"),
             Self::Partition => Some("partition"),
             Self::CorePeeling => Some("core-peeling"),
+            Self::BranchBound => Some("branch-bound"),
         }
     }
 }
 
-pub const USAGE: &str = "CliqueFox (maximum clique heuristic)\nusage: cliquefox GRAPH.dimacs [--time] SECONDS [[--seed] SEED] [--threads N] [--mode independent|cooperative|adaptive|fresh|auto] [--trace] [--diagnostics]\ndefaults: --threads 1 --mode auto";
+pub const USAGE: &str = "CliqueFox (maximum clique heuristic)\nusage: cliquefox GRAPH.dimacs [--time] SECONDS [[--seed] SEED] [--threads N] [--mode independent|cooperative|adaptive|fresh|auto] [--exact] [--trace] [--diagnostics]\ndefaults: --threads 1 --mode auto";
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
     Auto,
@@ -64,6 +67,7 @@ pub struct Options {
     pub threads: usize,
     pub mode: Mode,
     seed: u64,
+    pub exact: bool,
     pub trace: bool,
     diagnostics: bool,
 }
@@ -80,14 +84,19 @@ impl Options {
     pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Self, &'static str> {
         let path = args.next().ok_or("missing graph path")?;
         let (mut time, mut seed, mut threads, mut mode) = (None, None, None, None);
-        let (mut trace, mut diagnostics) = (false, false);
+        let (mut exact, mut trace, mut diagnostics) = (false, false, false);
         while let Some(arg) = args.next() {
-            if arg == "--diagnostics" && !diagnostics {
-                diagnostics = true;
-                continue;
-            }
-            if arg == "--trace" && !trace {
-                trace = true;
+            let switch = match arg.as_str() {
+                "--exact" => Some(&mut exact),
+                "--diagnostics" => Some(&mut diagnostics),
+                "--trace" => Some(&mut trace),
+                _ => None,
+            };
+            if let Some(switch) = switch {
+                if *switch {
+                    return Err("unexpected or repeated argument");
+                }
+                *switch = true;
                 continue;
             }
             let flag = arg.starts_with("--");
@@ -134,6 +143,7 @@ impl Options {
             threads: threads.unwrap_or(1),
             mode: mode.unwrap_or(Mode::Auto),
             seed: seed.unwrap_or(1),
+            exact,
             trace,
             diagnostics,
         })
@@ -151,6 +161,7 @@ struct Shared<'a> {
     proven: AtomicU8,
     imports: AtomicUsize,
     start: Instant,
+    deadline: Instant,
     trace: bool,
     trace_floor: usize,
     id_map: Option<&'a [usize]>,
@@ -186,7 +197,11 @@ impl Worker<'_> {
         let s = self.shared;
         {
             let best = s.best.lock().unwrap();
-            if self.best.len() == best.len() && proof != Proof::None {
+            // Exhaustion certifies the shared lower bound, including when
+            // another worker supplied its witness.
+            if proof == Proof::BranchBound
+                || (self.best.len() == best.len() && proof != Proof::None)
+            {
                 let _ = s
                     .proven
                     .compare_exchange(Proof::None as u8, proof as u8, Release, Relaxed);
@@ -199,6 +214,10 @@ impl Worker<'_> {
             Some(m) => v.iter().map(|&x| m[x] + 1).collect(),
             None => ids(v),
         }
+    }
+    // A greedy witness can contain vertices outside the reduced graph.
+    pub fn lower_bound(&self) -> usize {
+        self.shared.size.load(Relaxed).max(self.shared.trace_floor)
     }
     pub fn reached(&self, bound: usize) -> bool {
         self.shared.size.load(Relaxed) == bound
@@ -273,7 +292,8 @@ impl Worker<'_> {
             return;
         }
         let elapsed = (now - self.shared.start).as_secs_f64();
-        let decile = (elapsed * 10. / (self.deadline - self.shared.start).as_secs_f64()) as usize;
+        let decile =
+            (elapsed * 10. / (self.shared.deadline - self.shared.start).as_secs_f64()) as usize;
         if decile <= log.last || decile > 9 {
             return;
         }
@@ -305,6 +325,7 @@ pub fn portfolio_mapped(
         proven: AtomicU8::new(Proof::None as u8),
         imports: AtomicUsize::new(0),
         start,
+        deadline,
         trace: opts.trace,
         trace_floor: seed.len(),
         id_map,
@@ -390,6 +411,7 @@ fn sparse_imports_use_original_vertex_ids() {
             threads: 2,
             mode,
             seed: 42,
+            exact: false,
             trace: false,
             diagnostics: false,
         };

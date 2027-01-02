@@ -1,7 +1,7 @@
 # CliqueFox
 
 [CliqueFox](src/) searches an ASCII DIMACS graph for a maximum clique and returns a feasible clique in JSON.
-It reports `"status":"optimal"` (with `proven=<reason>` on standard error) when it proves optimality via an empty, edgeless, or complete graph, a degree bound, exact bipartite matching on the complement, a full independent-set partition, or exact k-core peeling.
+It reports `"status":"optimal"` (with `proven=<reason>` on standard error) when it proves optimality via a trivial graph case, a degree bound, bipartite matching on the complement, an independent-set partition, core peeling or optional branch and bound.
 Otherwise it reports `"status":"heuristic"`.
 A declared edge count that differs from the number of edge records triggers a warning and suppresses the optimality claim.
 The count includes self-loops and duplicates, which the search ignores.
@@ -23,6 +23,26 @@ The time limit includes reading the input and is approximate.
 If reading exhausts the budget, bitset workers can still make a descending-degree greedy pass.
 Sparse initialization tries a greedy start and checks the deadline every 32 selected vertices.
 Reading, initialization and the first peeling pass can finish after the deadline.
+
+### Optional exact search
+
+Use `--exact` to try to prove the best clique optimal within the same time budget.
+
+```sh
+target/release/cliquefox graph.dimacs --time 10 --threads 4 --exact --trace
+```
+
+Worker zero spends half its remaining budget on the heuristic, then switches to branch and bound.
+Other workers continue heuristic search and share improvements.
+The [exact search](src/exact.rs) greedily colors the candidates at each branch.
+A clique can contain at most one vertex of each color, so a branch can stop when its color count rules out an improvement.
+On large sparse cores the worker repeats peeling and searches the later neighbors of each surviving vertex.
+
+Completing the search yields `proven=branch-bound`.
+If the deadline or the 64 MiB limit on stacked candidate lists interrupts the search, the solver keeps its best clique and reports `heuristic` unless another method proves optimality.
+The limit covers those lists alone.
+
+### Heuristic search
 
 CliqueFox defaults to `--mode auto`.
 To detect a partition, CliqueFox first checks consecutive vertices for equal-sized independent groups, then tries to recover them from the edges if the vertex order has changed.

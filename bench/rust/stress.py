@@ -64,7 +64,7 @@ def check_clique(vs, adj):
         mask |= 1 << v
 
 
-def valid(binary, path, i, cpus):
+def valid(binary, path, i, cpus, exact):
     data, adj, order = generate(i)
     path.write_bytes(data)
     workers = min(cpus, (1, 2, 4, 8, 16)[(i // 5) % 5])
@@ -83,6 +83,7 @@ def valid(binary, path, i, cpus):
             mode,
             "--trace",
             "--diagnostics",
+            *(["--exact"] if exact else []),
         ],
         timeout=10,
         capture_output=True,
@@ -160,6 +161,7 @@ def invalid(i):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
+    parser.add_argument("--exact", action="store_true")
     parser.add_argument("--cases", type=int, default=1000)
     args = parser.parse_args()
     binary = args.binary.resolve()
@@ -173,7 +175,7 @@ def main():
                 p = subprocess.run([binary, path, "0"], check=False, capture_output=True, timeout=5)
                 if p.returncode != 2 or p.stdout or not p.stderr:
                     raise ValueError((p.returncode, p.stdout, p.stderr))
-                mode, workers = valid(binary, path, i, cpus)
+                mode, workers = valid(binary, path, i, cpus, args.exact)
                 modes[mode] += 1
                 threads[workers] += 1
             except Exception as exc:

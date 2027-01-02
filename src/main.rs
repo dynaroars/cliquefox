@@ -1,3 +1,4 @@
+mod exact;
 mod graph;
 mod groups;
 mod parallel;
@@ -109,83 +110,89 @@ fn solve_dense(
         )
     }
     let shared_comp = repair::SharedComplement::new();
-    let (mut result, proof) =
-        parallel::portfolio_mapped(g, &eff_opts, start, end, id_map, seed, |w| {
-            w.fresh = opts.fresh(w.index) && groups.is_none() && triples.is_none();
-            if n == 0 {
-                w.prove(Proof::Empty);
-                return;
-            }
-            if edges == 0 {
-                w.consider(&[0]);
-                w.prove(Proof::Edgeless);
-                return;
-            }
-            if complete {
-                w.best = (0..n).collect();
-                w.prove(Proof::Complete);
-                return;
-            }
-            if let Some(t) = &triples {
-                return t.search(w);
-            }
-            if let Some(groups) = &groups
-                && groups.search(w)
-            {
-                return;
-            }
-            let mut rank: Vec<_> = (0..n).collect();
-            rank.sort_unstable_by_key(|&v| (std::cmp::Reverse(g.degree[v]), v));
-            let profile = w.index % 4;
-            let repair_worker =
-                opts.threads == 1 || (auto && opts.threads == 2) || w.index == 1 || profile == 2;
-            let dense = !w.fresh && (primary || (hybrid && repair_worker));
-            if w.best.is_empty() {
-                if n > graph::REPAIR_LIMIT || Instant::now() >= end {
-                    let mut allowed = g.full();
-                    for &v in &rank {
-                        if allowed[v / 64] >> (v % 64) & 1 != 0 {
-                            w.best.push(v);
-                            for (a, b) in allowed.iter_mut().zip(g.row(v)) {
-                                *a &= b
-                            }
+    let heuristic = |w: &mut Worker| {
+        let end = w.deadline;
+        w.fresh = opts.fresh(w.index) && groups.is_none() && triples.is_none();
+        if n == 0 {
+            w.prove(Proof::Empty);
+            return;
+        }
+        if edges == 0 {
+            w.consider(&[0]);
+            w.prove(Proof::Edgeless);
+            return;
+        }
+        if complete {
+            w.best = (0..n).collect();
+            w.prove(Proof::Complete);
+            return;
+        }
+        if let Some(t) = &triples {
+            return t.search(w);
+        }
+        if let Some(groups) = &groups
+            && groups.search(w)
+        {
+            return;
+        }
+        let mut rank: Vec<_> = (0..n).collect();
+        rank.sort_unstable_by_key(|&v| (std::cmp::Reverse(g.degree[v]), v));
+        let profile = w.index % 4;
+        let repair_worker =
+            opts.threads == 1 || (auto && opts.threads == 2) || w.index == 1 || profile == 2;
+        let dense = !w.fresh && (primary || (hybrid && repair_worker));
+        if w.best.is_empty() {
+            if n > graph::REPAIR_LIMIT || Instant::now() >= end {
+                let mut allowed = g.full();
+                for &v in &rank {
+                    if allowed[v / 64] >> (v % 64) & 1 != 0 {
+                        w.best.push(v);
+                        for (a, b) in allowed.iter_mut().zip(g.row(v)) {
+                            *a &= b
                         }
                     }
-                    if matching {
-                        // Every maximal clique picks one endpoint per missing pair.
-                        w.prove(Proof::Bipartite);
-                        return;
-                    }
-                    w.publish();
-                    if w.stopped() {
-                        return;
-                    }
-                } else {
-                    w.consider(&rank[..1]);
                 }
-            }
-            if !dense {
-                swap::search(w, &rank, &overlap, end);
-                return;
-            }
-            if density < 0.85 && g.degree[rank[n - 1]] as f64 <= 0.98 * n as f64 {
-                let now = Instant::now();
-                let cutoff = now
-                    + (end.saturating_duration_since(now) / 5)
-                        .min(std::time::Duration::from_millis(50));
-                if Instant::now() < cutoff && swap::search(w, &rank, &overlap, cutoff) {
+                if matching {
+                    // Every maximal clique picks one endpoint per missing pair.
+                    w.prove(Proof::Bipartite);
                     return;
                 }
+                w.publish();
+                if w.stopped() {
+                    return;
+                }
+            } else {
+                w.consider(&rank[..1]);
             }
-            if !w.stopped() {
-                w.adopt();
-                let interval = match (long, profile) {
-                    (true, 1) => 65536,
-                    (true, 2 | 3) => 262144,
-                    (_, 2) => 131072,
-                    _ => 0,
-                };
-                repair::search(w, &shared_comp, interval);
+        }
+        if !dense {
+            swap::search(w, &rank, &overlap, end);
+            return;
+        }
+        if density < 0.85 && g.degree[rank[n - 1]] as f64 <= 0.98 * n as f64 {
+            let now = Instant::now();
+            let cutoff = now
+                + (end.saturating_duration_since(now) / 5)
+                    .min(std::time::Duration::from_millis(50));
+            if Instant::now() < cutoff && swap::search(w, &rank, &overlap, cutoff) {
+                return;
+            }
+        }
+        if !w.stopped() {
+            w.adopt();
+            let interval = match (long, profile) {
+                (true, 1) => 65536,
+                (true, 2 | 3) => 262144,
+                (_, 2) => 131072,
+                _ => 0,
+            };
+            repair::search(w, &shared_comp, interval);
+        }
+    };
+    let (mut result, proof) =
+        parallel::portfolio_mapped(g, &eff_opts, start, end, id_map, seed, |w| {
+            if exact::after_heuristic(w, opts.exact, heuristic) {
+                exact::dense(w);
             }
         });
     if let Some(map) = id_map {
@@ -245,10 +252,9 @@ fn solve_sparse(
         let dense = g.induced_dense(&surviving)?;
         let (sub_best, sub_proof) =
             solve_dense(&dense, opts, start, end, Some(&surviving), &seed_best);
-        let proof = if sub_proof != Proof::None {
-            Proof::CorePeeling
-        } else {
-            Proof::None
+        let proof = match sub_proof {
+            Proof::None | Proof::BranchBound => sub_proof,
+            _ => Proof::CorePeeling,
         };
         return Ok((
             if sub_best.len() > k {
@@ -290,7 +296,11 @@ fn solve_sparse(
         &seed_best,
         |w| {
             w.fresh = opts.fresh(w.index);
-            sparse::local_search(core, w, orig, &seed_best);
+            if exact::after_heuristic(w, opts.exact, |w| {
+                sparse::local_search(core, w, orig, &seed_best)
+            }) {
+                exact::sparse(w, core, orig);
+            }
         },
     ))
 }

@@ -76,6 +76,42 @@ def core_bound(adj, vertices, clique):
     return not core or partition_bound(adj, sorted(core), k) or matching_bound(adj, core, clique)
 
 
+def search_bound(adj, k):
+    """Independently exclude a clique of size k+1 using integer masks."""
+    # The input witness is checked separately. Any larger clique must
+    # use only vertices of degree at least k.
+    candidates = sum(1 << v for v in range(1, len(adj)) if adj[v].bit_count() >= k)
+    stack = [(candidates, k)]
+    nodes = 0
+    while stack:
+        vertices, limit = stack.pop()
+        if vertices.bit_count() <= limit:
+            continue
+        if limit == 0:
+            return False
+        nodes += 1
+        if nodes > 1_000_000:
+            raise ValueError("Independent proof check exceeded its node limit")
+        # Cover as much as possible with limit independent sets. Any
+        # counterexample has to contain at least one uncovered vertex.
+        uncovered = vertices
+        for _ in range(limit):
+            available = uncovered
+            while available:
+                bit = available & -available
+                uncovered ^= bit
+                available ^= bit
+                available &= ~adj[bit.bit_length() - 1]
+            if not uncovered:
+                break
+        while uncovered:
+            bit = uncovered & -uncovered
+            vertices ^= bit
+            uncovered ^= bit
+            stack.append((vertices & adj[bit.bit_length() - 1], limit - 1))
+    return True
+
+
 def check_proof(adj, answer, reason, order=None):
     """Use one-based adjacency masks. The caller verifies the clique separately."""
     if answer["status"] == "heuristic" and reason is None:
@@ -105,6 +141,8 @@ def check_proof(adj, answer, reason, order=None):
         valid = len(labels) == n and set(labels) == vertices and partition_bound(adj, labels, k)
     elif reason == "bipartite":
         valid = matching_bound(adj, vertices, answer["vertices"])
+    elif reason == "branch-bound":
+        valid = search_bound(adj, k)
     elif reason == "core-peeling":
         valid = core_bound(adj, vertices, answer["vertices"])
     else:
