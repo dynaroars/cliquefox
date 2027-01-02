@@ -1,0 +1,5 @@
+graph,mode,seconds,runs,core,at_0.5s,at_1s,at_5s,min,median,max,target,hits,last_gain_s,min_blockers,optimal,distinct,jaccard,imports,peak_mib
+C2000.9,auto,20,5,,73,73,76,77,77,77,80,0,8.492,1 1 1 1 1,0,3,0.048,36,13.2
+frb100-40,auto,20,5,,94,96,96,96,97,97,100,0,8.781,1 1 1 1 1,0,4,0.013,0,11.0
+frb59-26-2,auto,20,5,,58,58,58,58,58,58,59,0,0.225,2 2 1 1 2,0,4,0.031,0,5.0
+keller6,auto,20,5,,55,56,56,59,59,59,59,5,9.208,1 1 1 1 1,0,3,0.013,22,43.8

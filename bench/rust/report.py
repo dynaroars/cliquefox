@@ -19,8 +19,7 @@ with (ROOT / "docs/trials.csv").open() as f:
     HASH = {r["graph"]: r["sha256"] for r in csv.DictReader(f)}
 
 
-def verify_graph(item):
-    name, rows = item
+def read_graph(name):
     path = GRAPHS / (name + ".dimacs")
     if digest(path) != HASH[name]:
         raise ValueError(name)
@@ -32,6 +31,16 @@ def verify_graph(item):
             u, v = int(u), int(v)
             adj[u] |= 1 << v
             adj[v] |= 1 << u
+    return adj
+
+
+def verify_graph(item):
+    name, rows = item
+    return verify_rows(name, rows, read_graph(name))
+
+
+def verify_rows(name, rows, adj):
+    n = len(adj) - 1
     for row in rows:
         if row["sha256"] != HASH[name] or not math.isfinite(row["elapsed"]):
             raise ValueError(name)
