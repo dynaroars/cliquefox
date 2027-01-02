@@ -52,9 +52,12 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def lane(jobs, bins=BINS, *, flags=None, raw=RAW):
+def lane(jobs, bins=BINS, *, flags=None, raw=RAW, affinity=None):
     binaries = {k: digest(v) for k, v in bins.items()}
-    variants = {(h, tuple(flags[k]) if flags else ()) for k, h in binaries.items()}
+    variants = {
+        (h, tuple(flags[k]) if flags else (), tuple(affinity[k]) if affinity else ())
+        for k, h in binaries.items()
+    }
     if len(variants) != len(binaries):
         raise ValueError("Comparison requires distinct solver configurations")
     for g, seed, seconds, cpus in jobs:
@@ -67,18 +70,19 @@ def lane(jobs, bins=BINS, *, flags=None, raw=RAW):
             continue
         records = []
         for solver in order:
+            cores = affinity[solver] if affinity else cpus
             start = monotonic()
             p = subprocess.run(
                 [
                     "taskset",
                     "-c",
-                    ",".join(map(str, cpus)),
+                    ",".join(map(str, cores)),
                     bins[solver],
                     path,
                     str(seconds),
                     str(seed),
                     "--threads",
-                    str(len(cpus)),
+                    str(len(cores)),
                     "--trace",
                     *(flags[solver] if flags else []),
                 ],
@@ -91,6 +95,13 @@ def lane(jobs, bins=BINS, *, flags=None, raw=RAW):
             trace = [json.loads(s) for s in p.stderr.splitlines() if s.startswith("{")]
             plan = next(s.split()[0][5:] for s in p.stderr.splitlines() if s.startswith("plan="))
             work = [s.split()[1:] for s in p.stderr.splitlines() if s.startswith("work ")]
+            gpu = {}
+            for field in p.stderr.split():
+                key, _, value = field.partition("=")
+                if key == "setup_s":
+                    gpu[key] = float(value)
+                elif key == "cuda_batches":
+                    gpu[key] = int(value)
             result = json.loads(p.stdout)
             if not trace or sorted(trace[-1]["witness"]) != result["vertices"]:
                 raise ValueError((solver, g, seed))
@@ -99,7 +110,8 @@ def lane(jobs, bins=BINS, *, flags=None, raw=RAW):
                     "graph": g,
                     "seed": seed,
                     "seconds": seconds,
-                    "cpus": cpus,
+                    "cpus": cores,
+                    **gpu,
                     "solver": solver,
                     **({"flags": flags[solver]} if flags else {}),
                     **({"work": list(map(int, work[0]))} if work else {}),

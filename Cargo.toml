@@ -8,3 +8,9 @@ publish = false
 [profile.release]
 codegen-units = 1
 lto = "thin"
+
+[features]
+cuda = ["dep:cudarc"]
+
+[dependencies]
+cudarc = { version = "0.19.10", optional = true, default-features = false, features = ["std", "driver", "nvrtc", "dynamic-loading", "cuda-12080"] }

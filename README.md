@@ -24,6 +24,32 @@ If reading exhausts the budget, bitset workers can still make a descending-degre
 Sparse initialization tries a greedy start and checks the deadline every 32 selected vertices.
 Reading, initialization and the first peeling pass can finish after the deadline.
 
+### CUDA and hybrid search
+
+Use `--cuda` on graphs with independent groups such as the BHOSLIB `frb` instances.
+This optional build requires the NVIDIA driver and a GPU with compute capability 8.0 or higher.
+The default build keeps using the CPU.
+Set `CLIQUEFOX_NVCC` at build time to compile the kernel once and embed PTX in the executable.
+If you omit it, the executable compiles the kernel on startup using CUDA 12 NVRTC on the shared library path.
+
+```sh
+export CLIQUEFOX_NVCC=nvcc
+RUSTFLAGS="-C target-cpu=native" cargo build --locked --release --features cuda
+target/release/cliquefox frb59-26-2.dimacs 2 7001 --cuda --trace
+target/release/cliquefox frb59-26-2.dimacs 2 7001 --cuda --threads 16 --trace
+```
+
+The [CUDA kernel](src/groups/search.cu) runs 2,048 independent searches per batch on device 0.
+Rust detects the groups, repairs assignments with one or two conflicts when possible and checks each GPU improvement against the original graph.
+With `--cuda --threads 16`, one thread drives the GPU and 15 CPU workers search concurrently.
+All workers publish improvements and stop when a worker proves optimality.
+The time limit includes reading the graph, CUDA setup and any runtime compilation.
+The solver reports an error if it cannot detect suitable groups or no worker returns a clique in time.
+Use automatic mode without `--exact` or `--diagnostics`.
+On [12 hard BHOSLIB graphs](bench/rust/acceleration/), hybrid search proved optimality in 54 of 60 two-second runs, compared with 45 for 16 CPU workers.
+With [ten seconds per run on all 41 BHOSLIB graphs](bench/rust/acceleration-10s/), CUDA alone proved optimality in 200 of 205 runs.
+All five misses were on `frb100-40`.
+
 ### Optional exact search
 
 Use `--exact` to try to prove the best clique optimal within the same time budget.
@@ -109,6 +135,9 @@ For a portable reference build, run `make -B reference CXXFLAGS="-O3 -std=c++23 
 NPBench builds the [Rust solver](src/) with Cargo.
 
 ## Benchmarks
+
+The [one-second comparison](bench/rust/external/) evaluates the default Rust solver against NuMVC, CHILS, StableSolver, FastWClq and AMC on 121 NPBench graphs.
+The dashboard below preserves the earlier C++ results.
 
 [Benchmark website](https://roars.dev/cliquefox/) · [Results](https://roars.dev/cliquefox/results.html) · [Median scores](docs/results.csv) · [Verified cliques](docs/trials.csv) · [Refresh the results](bench/README.md)
 

@@ -1,6 +1,8 @@
 //! A valid clique uses at most one vertex from each independent group.
 //! All local values are translated back through vertex before publication.
 mod cost;
+#[cfg(feature = "cuda")]
+mod cuda;
 use crate::{
     Graph, Proof, Worker,
     graph::{bits, intersection},
@@ -418,6 +420,11 @@ impl<'a> Assignment<'a> {
         false
     }
     fn extract(&self, w: &mut Worker) {
+        if self.extract_into(&mut w.best) {
+            w.publish();
+        }
+    }
+    fn extract_into(&self, best: &mut Vec<usize>) -> bool {
         let count = self.choice.len();
         let mut degree: Vec<_> = self.deg.iter().map(|&d| d as i32).collect();
         let mut dropped = vec![];
@@ -472,15 +479,16 @@ impl<'a> Assignment<'a> {
                 degree[g] = 0;
             }
         }
-        if degree.iter().filter(|&&d| d >= 0).count() > w.best.len() {
-            w.best.clear();
-            w.best.extend(
+        if degree.iter().filter(|&&d| d >= 0).count() > best.len() {
+            best.clear();
+            best.extend(
                 (0..count)
                     .filter(|&g| degree[g] >= 0)
                     .map(|g| self.sys.id(g, choice[g])),
             );
-            w.publish();
+            return true;
         }
+        false
     }
 }
 

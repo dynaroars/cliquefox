@@ -2,6 +2,7 @@
 /bench/rust/raw/
 !/bench/rust/timed.jsonl.gz
 !/bench/rust/*/timed.jsonl.gz
+!/bench/rust/external/*/timed.jsonl.gz
 !/bench/rust/coverage/*/timed.jsonl.gz
 !/bench/rust/validation/*/timed.jsonl.gz
 !/bench/rust/prime/*/timed.jsonl.gz

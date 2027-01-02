@@ -311,6 +311,17 @@ fn solve(opts: Options) -> Result<(), &'static str> {
     let (input, count_matches) =
         InputGraph::read(std::fs::File::open(&opts.path).map_err(|_| "cannot open graph")?)?;
     let (mut result, proof) = match input {
+        #[cfg(feature = "cuda")]
+        InputGraph::Dense(g) if opts.cuda => {
+            let groups = groups::Groups::detect(&g, end)
+                .ok_or("CUDA requires a grouped graph and time for detection")?;
+            groups.cuda_search(&g, &opts, start, end).map_err(|e| {
+                eprintln!("{e}");
+                "CUDA search failed"
+            })?
+        }
+        #[cfg(feature = "cuda")]
+        InputGraph::Sparse(_) if opts.cuda => return Err("CUDA requires a dense grouped graph"),
         InputGraph::Dense(g) => solve_dense(&g, &opts, start, end, None, &[]),
         InputGraph::Sparse(s) => solve_sparse(&s, &opts, start, end)?,
     };
@@ -332,6 +343,8 @@ fn main() -> ExitCode {
     let mut args = std::env::args().skip(1).peekable();
     if args.len() == 1 && args.peek().map(String::as_str) == Some("--help") {
         println!("{}", parallel::USAGE);
+        #[cfg(feature = "cuda")]
+        println!("--cuda: grouped search on device 0 plus N-1 CPU workers with --threads N");
         return ExitCode::SUCCESS;
     }
     match Options::parse(&mut args).and_then(solve) {

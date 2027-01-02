@@ -67,6 +67,8 @@ pub struct Options {
     pub threads: usize,
     pub mode: Mode,
     seed: u64,
+    #[cfg(feature = "cuda")]
+    pub cuda: bool,
     pub exact: bool,
     pub trace: bool,
     diagnostics: bool,
@@ -84,9 +86,11 @@ impl Options {
     pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Self, &'static str> {
         let path = args.next().ok_or("missing graph path")?;
         let (mut time, mut seed, mut threads, mut mode) = (None, None, None, None);
+        let mut cuda = false;
         let (mut exact, mut trace, mut diagnostics) = (false, false, false);
         while let Some(arg) = args.next() {
             let switch = match arg.as_str() {
+                "--cuda" => Some(&mut cuda),
                 "--exact" => Some(&mut exact),
                 "--diagnostics" => Some(&mut diagnostics),
                 "--trace" => Some(&mut trace),
@@ -137,7 +141,15 @@ impl Options {
                 return Err("unexpected or repeated argument");
             }
         }
+        if cuda && !cfg!(feature = "cuda") {
+            return Err("--cuda requires a build with --features cuda");
+        }
+        if cuda && (exact || diagnostics || mode.unwrap_or(Mode::Auto) != Mode::Auto) {
+            return Err("--cuda requires auto mode and no --exact or --diagnostics");
+        }
         Ok(Self {
+            #[cfg(feature = "cuda")]
+            cuda,
             path,
             budget: time.ok_or("missing time limit")?,
             threads: threads.unwrap_or(1),
@@ -384,6 +396,22 @@ pub fn portfolio_mapped(
 }
 
 #[test]
+fn cuda_options() {
+    let parse = |flags: &str| {
+        Options::parse(
+            ["graph", "1", "--cuda"]
+                .into_iter()
+                .chain(flags.split_whitespace())
+                .map(String::from),
+        )
+    };
+    assert_eq!(parse("--trace --mode auto").is_ok(), cfg!(feature = "cuda"));
+    for flags in ["--cuda", "--diagnostics", "--exact", "--mode independent"] {
+        assert!(parse(flags).is_err(), "{flags}");
+    }
+}
+
+#[test]
 fn sparse_imports_use_original_vertex_ids() {
     use crate::sparse::{SparseBuilder, local_search};
     use std::sync::Barrier;
@@ -411,6 +439,8 @@ fn sparse_imports_use_original_vertex_ids() {
             threads: 2,
             mode,
             seed: 42,
+            #[cfg(feature = "cuda")]
+            cuda: false,
             exact: false,
             trace: false,
             diagnostics: false,

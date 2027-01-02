@@ -1,6 +1,10 @@
 # CliqueFox in Rust
 
 This directory contains benchmarks for the [Rust solver](../../src/).
+The [one-second comparison](external/) runs Rust and six competing configurations on the same cores and verifies their cliques.
+The [CUDA pilot](cuda/) compares the optional GPU search with one CPU worker on 12 hard grouped graphs.
+The [follow-up](acceleration/) compares the pilot, optimized CUDA, 16 CPU workers and hybrid search on fresh seeds.
+The [ten-second CUDA runs](acceleration-10s/) cover all 41 BHOSLIB graphs.
 The [C++ reference](../../legacy/cliquefox/) is frozen at `e233438`.
 The [original validation report](validation/) compares Rust `0d34968` with the reference at 1, 4, 8 and 16 workers.
 The [replication](prime/) uses the updated solver on a shared Intel Core i7-13700.
