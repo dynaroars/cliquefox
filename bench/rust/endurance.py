@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 from time import monotonic
 
+from proof import proof_fields
 from report import GRAPHS, digest, verify_graph
 
 # Stagger worker counts. These tests check correctness under sustained load.
@@ -51,6 +52,7 @@ def solve(binary, graph, workers, seconds, seed):
         "binary": digest(binary),
         "elapsed": elapsed,
         "plan": next(x.split()[0][5:] for x in lines if x.startswith("plan=")),
+        **proof_fields(lines),
         "trace": [e for e in events if "witness" in e],
         "final": json.loads(p.stdout),
         "diagnostics": [e for e in events if "worker" in e],

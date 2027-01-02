@@ -1,4 +1,4 @@
-//! Compressed sparse row storage, exact k-core peeling, and sparse local search for n > 4096.
+//! Compressed sparse row storage, exact k-core peeling, and sparse local search.
 use crate::{Proof, Rng, Worker, graph::Graph};
 use std::time::{Duration, Instant};
 
@@ -14,9 +14,7 @@ impl SparseBuilder {
         }
         let mut edges = Vec::new();
         let cap = declared.min(1 << 20);
-        edges
-            .try_reserve(cap)
-            .map_err(|_| "graph too large")?;
+        edges.try_reserve(cap).map_err(|_| "graph too large")?;
         Ok(Self { n, edges })
     }
 
@@ -35,9 +33,7 @@ impl SparseBuilder {
     pub fn finish(self) -> Result<SparseGraph, &'static str> {
         let n = self.n;
         let mut degree = Vec::new();
-        degree
-            .try_reserve_exact(n)
-            .map_err(|_| "graph too large")?;
+        degree.try_reserve_exact(n).map_err(|_| "graph too large")?;
         degree.resize(n, 0usize);
         for &(u, v) in &self.edges {
             degree[u as usize] += 1;
@@ -187,7 +183,7 @@ impl SparseGraph {
         Ok(g)
     }
 
-    /// Fast degeneracy ordering (highest-core vertices last) for greedy lower bounding.
+    /// Try a descending-degree start, then diversify among high-degree vertices.
     fn core_greedy_clique(&self, start_seed: usize, deadline: Instant, best: &mut Vec<usize>) {
         if self.n == 0 {
             return;
@@ -197,10 +193,6 @@ impl SparseGraph {
         if best.is_empty() {
             best.push(order[0]);
         }
-        if Instant::now() >= deadline {
-            return;
-        }
-
         let mut cand = Vec::with_capacity(self.degree[order[0]]);
         let mut next = Vec::with_capacity(self.degree[order[0]]);
         let mut clique = Vec::with_capacity(64);
@@ -226,6 +218,10 @@ impl SparseGraph {
             cand.clear();
             cand.extend_from_slice(self.neighbors(u));
             while !cand.is_empty() && clique.len() + cand.len() > best.len() {
+                // Complete a short greedy pass even if reading exhausted the budget.
+                if clique.len().is_multiple_of(32) && Instant::now() >= deadline {
+                    break;
+                }
                 let pick = if attempt == 0 {
                     cand.iter()
                         .copied()
@@ -320,6 +316,9 @@ pub fn local_search(g: &SparseGraph, w: &mut Worker, orig: Option<&[usize]>, see
     if !seed_best.is_empty() {
         w.consider(seed_best);
     }
+    if w.stopped() {
+        return;
+    }
     let mut order: Vec<usize> = (0..n).collect();
     order.sort_unstable_by_key(|&v| (std::cmp::Reverse(g.degree[v]), v));
     let map_id = |v: usize| orig.map_or(v, |m| m[v]);
@@ -346,12 +345,12 @@ pub fn local_search(g: &SparseGraph, w: &mut Worker, orig: Option<&[usize]>, see
     };
 
     for iter in 0usize.. {
+        if w.stopped() {
+            return;
+        }
         if iter % 16 == 0 {
             let now = Instant::now();
-            if w.solved() || now >= w.deadline {
-                return;
-            }
-            if w.best.len() >= max_deg + 1 {
+            if w.best.len() > max_deg {
                 w.prove(Proof::DegreeBound);
                 return;
             }
@@ -375,28 +374,47 @@ pub fn local_search(g: &SparseGraph, w: &mut Worker, orig: Option<&[usize]>, see
         }
         clique.clear();
         let mode = (iter + w.index) % 4;
-        let start_v = match mode {
-            0 => order[w.rng.index(n.min(256))],
-            1 => {
-                let mut pick = order[w.rng.index(n.min(1024))];
-                for _ in 0..7 {
-                    let c = order[w.rng.index(n.min(1024))];
-                    if penalty[c] < penalty[pick] {
-                        pick = c;
-                    }
+        if w.adopt() {
+            // Only improvements over the seed can be imported. Every such
+            // clique survived peeling, even if the seed itself did not.
+            let omit = w.rng.index(w.best.len());
+            for (i, &id) in w.best.iter().enumerate() {
+                if i != omit {
+                    clique.push(orig.map_or(id, |map| map.binary_search(&id).unwrap()));
                 }
-                pick
             }
-            _ => w.rng.index(n),
-        };
-        clique.push(start_v);
-        in_clique[start_v] = true;
+        } else {
+            let start_v = match mode {
+                0 => order[w.rng.index(n.min(256))],
+                1 => {
+                    let mut pick = order[w.rng.index(n.min(1024))];
+                    for _ in 0..7 {
+                        let c = order[w.rng.index(n.min(1024))];
+                        if penalty[c] < penalty[pick] {
+                            pick = c;
+                        }
+                    }
+                    pick
+                }
+                _ => w.rng.index(n),
+            };
+            clique.push(start_v);
+        }
         cand.clear();
-        cand.extend_from_slice(g.neighbors(start_v));
+        cand.extend_from_slice(g.neighbors(clique[0]));
+        in_clique[clique[0]] = true;
+        for &u in &clique[1..] {
+            in_clique[u] = true;
+            intersect_sorted(&cand, g.neighbors(u), &mut next);
+            std::mem::swap(&mut cand, &mut next);
+        }
         consider_clique(w, &clique, &mut mapped);
 
         // Grow greedily via sorted adjacency intersections.
         while !cand.is_empty() {
+            if clique.len().is_multiple_of(32) && w.stopped() {
+                return;
+            }
             let pick = match mode {
                 0 => {
                     let mut best_v = cand[w.rng.index(cand.len())] as usize;
@@ -433,7 +451,7 @@ pub fn local_search(g: &SparseGraph, w: &mut Worker, orig: Option<&[usize]>, see
 
         // Plateau 1-for-1 swaps using exact adjacency counts to the current clique.
         let k = clique.len();
-        if k >= 2 && k <= 256 {
+        if (2..=256).contains(&k) {
             for _step in 0..16 {
                 if Instant::now() >= w.deadline || w.solved() {
                     return;
@@ -459,10 +477,10 @@ pub fn local_search(g: &SparseGraph, w: &mut Worker, orig: Option<&[usize]>, see
                     adj_count[vi] = 0;
                     if cnt == k {
                         free_v = Some(vi);
-                    } else if cnt + 1 == k {
-                        if let Some(&u) = clique.iter().find(|&&u| !g.adjacent(u, vi)) {
-                            c1.push((vi, u));
-                        }
+                    } else if cnt + 1 == k
+                        && let Some(&u) = clique.iter().find(|&&u| !g.adjacent(u, vi))
+                    {
+                        c1.push((vi, u));
                     }
                 }
                 if let Some(v) = free_v {

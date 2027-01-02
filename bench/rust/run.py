@@ -9,6 +9,7 @@ from hashlib import sha256
 from pathlib import Path
 from time import monotonic
 
+from proof import proof_fields
 from replay import GRAPHS, NAMES, ROOT
 
 BINS = {"cpp": ROOT / "legacy/cliquefox/cliquefox-cpp", "rust": ROOT / "target/release/cliquefox"}
@@ -103,6 +104,7 @@ def lane(jobs, bins=BINS, *, flags=None, raw=RAW):
                     **({"flags": flags[solver]} if flags else {}),
                     **({"work": list(map(int, work[0]))} if work else {}),
                     "plan": plan,
+                    **proof_fields(p.stderr.splitlines()),
                     "binary": binaries[solver],
                     "sha256": graph_hash,
                     "elapsed": round(elapsed, 6),

@@ -68,6 +68,10 @@ pub struct Options {
     diagnostics: bool,
 }
 impl Options {
+    pub fn fresh(&self, index: usize) -> bool {
+        self.mode == Mode::Fresh
+            || (self.mode == Mode::Auto && index > 0 && index + 1 == self.threads)
+    }
     pub fn with_mode(&self, mode: Mode) -> Self {
         let mut copy = self.clone();
         copy.mode = mode;
@@ -202,21 +206,21 @@ impl Worker<'_> {
     pub fn stopped(&self) -> bool {
         self.solved() || Instant::now() >= self.deadline
     }
-    fn event(&mut self, kind: &str) {
+    fn event(&mut self, kind: &str, size: usize) {
         if let Some(l) = &mut self.log {
-            if self.best.len() <= l.high {
+            if size <= l.high {
                 return;
             }
-            l.high = self.best.len();
+            l.high = size;
             let elapsed = self.shared.start.elapsed().as_secs_f64();
             l.events.push(format!(
                 r#"{{"elapsed_s":{elapsed},"kind":"{kind}","value":{}}}"#,
-                self.best.len()
+                size
             ));
         }
     }
     pub fn publish(&mut self) {
-        self.event("local");
+        self.event("local", self.best.len());
         self.remaining = self.patience;
         let s = self.shared;
         let size = self.best.len();
@@ -247,7 +251,7 @@ impl Worker<'_> {
         }
     }
     pub fn adopt(&mut self) -> bool {
-        if self.patience == usize::MAX {
+        if self.fresh || self.patience == usize::MAX {
             return false;
         }
         if self.remaining > 0 {
@@ -260,7 +264,7 @@ impl Worker<'_> {
         self.best.clone_from(&self.shared.best.lock().unwrap());
         self.shared.imports.fetch_add(1, Relaxed);
         self.remaining = self.patience;
-        self.event("import");
+        self.event("import", self.best.len());
         true
     }
     pub fn sample(&mut self, now: Instant, phase: &str, current: impl FnOnce() -> Vec<usize>) {
@@ -291,8 +295,7 @@ pub fn portfolio_mapped(
     start: Instant,
     deadline: Instant,
     id_map: Option<&[usize]>,
-    trace_floor: usize,
-    floor_witness: Option<&[usize]>,
+    seed: &[usize],
     search: impl Fn(&mut Worker) + Sync,
 ) -> (Vec<usize>, Proof) {
     let shared = Shared {
@@ -303,7 +306,7 @@ pub fn portfolio_mapped(
         imports: AtomicUsize::new(0),
         start,
         trace: opts.trace,
-        trace_floor,
+        trace_floor: seed.len(),
         id_map,
     };
     let run = |index: usize| {
@@ -324,20 +327,21 @@ pub fn portfolio_mapped(
             best: vec![],
             fresh: false,
         };
+        w.event("local", seed.len());
         search(&mut w);
-        let verts = match floor_witness {
-            Some(f) if f.len() > w.best.len() => ids(f),
-            _ => w.map_ids(&w.best),
+        let log = w.log.as_ref()?;
+        let verts = if seed.len() > w.best.len() {
+            ids(seed)
+        } else {
+            w.map_ids(&w.best)
         };
-        w.log.map(|log| {
-            format!(
-                r#"{{"worker":{index},"fresh":{},"events":[{}],"samples":[{}],"vertices":{:?}}}"#,
-                w.fresh,
-                log.events.join(","),
-                log.samples.join(","),
-                verts
-            )
-        })
+        Some(format!(
+            r#"{{"worker":{index},"fresh":{},"events":[{}],"samples":[{}],"vertices":{:?}}}"#,
+            w.fresh,
+            log.events.join(","),
+            log.samples.join(","),
+            verts
+        ))
     };
     std::thread::scope(|s| {
         let handles: Vec<_> = (1..opts.threads).map(|i| s.spawn(move || run(i))).collect();
@@ -356,4 +360,59 @@ pub fn portfolio_mapped(
     }
     let proof = Proof::from_u8(shared.proven.load(Acquire));
     (shared.best.into_inner().unwrap(), proof)
+}
+
+#[test]
+fn sparse_imports_use_original_vertex_ids() {
+    use crate::sparse::{SparseBuilder, local_search};
+    use std::sync::Barrier;
+
+    // Publish a clique before worker one starts. The initial edge was
+    // peeled away, so only the imported clique has a valid inverse map.
+    let mut builder = SparseBuilder::new(4, 6).unwrap();
+    for u in 0..4 {
+        for v in u + 1..4 {
+            builder.add(u, v);
+        }
+    }
+    let graph = builder.finish().unwrap();
+    let map = [101, 203, 301, 409];
+    let seed = [5, 8];
+    for (mode, imports) in [
+        (Mode::Cooperative, 1),
+        // Adaptive worker one finds K4 during its two-restart delay.
+        (Mode::Adaptive, 0),
+        (Mode::Independent, 0),
+    ] {
+        let opts = Options {
+            path: String::new(),
+            budget: Duration::from_secs(2),
+            threads: 2,
+            mode,
+            seed: 42,
+            trace: false,
+            diagnostics: false,
+        };
+        let ready = Barrier::new(2);
+        let start = Instant::now();
+        let (_, proof) = portfolio_mapped(
+            &Graph::empty(),
+            &opts,
+            start,
+            start + opts.budget,
+            None,
+            &seed,
+            |w| {
+                if w.index == 0 {
+                    w.consider(&map);
+                    ready.wait();
+                } else {
+                    ready.wait();
+                    local_search(&graph, w, Some(&map), &seed);
+                    assert_eq!(w.shared.imports.load(Relaxed), imports);
+                }
+            },
+        );
+        assert_eq!(proof, Proof::DegreeBound);
+    }
 }

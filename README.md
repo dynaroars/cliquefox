@@ -3,6 +3,8 @@
 [CliqueFox](src/) searches an ASCII DIMACS graph for a maximum clique and returns a feasible clique in JSON.
 It reports `"status":"optimal"` (with `proven=<reason>` on standard error) when it proves optimality via an empty, edgeless, or complete graph, a degree bound, exact bipartite matching on the complement, a full independent-set partition, or exact k-core peeling.
 Otherwise it reports `"status":"heuristic"`.
+A declared edge count that differs from the number of edge records triggers a warning and suppresses the optimality claim.
+The count includes self-loops and duplicates, which the search ignores.
 The default solver uses Rust 2024 and the standard library.
 Build with Cargo and Make from the repository root.
 
@@ -18,8 +20,9 @@ See the [matched comparison and stability tests](bench/rust/validation/) for the
 
 Use `target/release/cliquefox --help` for search options.
 The time limit includes reading the input and is approximate.
-If a repair worker reaches its deadline before starting search and has no clique yet, it makes one greedy pass in descending degree order on graphs of at most 4,096 vertices.
-This fallback can finish after the deadline.
+If reading exhausts the budget, bitset workers can still make a descending-degree greedy pass.
+Sparse initialization tries a greedy start and checks the deadline every 32 selected vertices.
+Reading, initialization and the first peeling pass can finish after the deadline.
 
 CliqueFox defaults to `--mode auto`.
 To detect a partition, CliqueFox first checks consecutive vertices for equal-sized independent groups, then tries to recover them from the edges if the vertex order has changed.
@@ -35,13 +38,27 @@ On fairly regular graphs of moderate density, automatic mode can rank vertices b
 When the ranking is available, the search alternates between growth based on low overlap, degree, and penalties.
 The ranking uses only the graph and takes at most about one eighth of the remaining search budget.
 On dense graphs, CliqueFox can repair conflicts between selected vertices using a complement graph shared across repair workers.
-The complement check runs once per search: if the complement is bipartite with at most six times as many edges as vertices, it uses maximum matching to recover a maximum clique when time permits.
+Repair workers check the complement once per search.
+If the complement is bipartite with at most six times as many edges as vertices, maximum matching recovers a maximum clique when time permits.
 Before repair starts on graphs below 0.85 density, it spends at most 50 ms (or a fifth of the remaining budget) in feasible swap search, then initializes repair with a minimum-residual-complement-degree greedy pass when starting from a small clique.
 
-For graphs with more than 4,096 vertices, CliqueFox loads edges into compressed sparse row storage, computes an initial greedy clique, and iteratively peels vertices with residual degree below that bound.
+### Large graphs
+
+Through 4,096 vertices CliqueFox stores the graph as bitsets.
+Above that threshold it compares the bitset matrix size (`8 * n * ceil(n / 64)` bytes) with the storage for two 32-bit neighbors per declared edge.
+It uses bitsets if the matrix fits in 128 MiB and takes at most as much space as those neighbors.
+This cap applies only to the matrix.
+Large bitset graphs start with a greedy clique and use bitset swaps.
+When the missing edges form a matching, the greedy pass takes one endpoint per pair and every unpaired vertex, proving optimality.
+
+For other large graphs, CliqueFox uses compressed sparse row (CSR) storage, computes an initial greedy clique, and iteratively peels vertices with residual degree below its size.
 If the residual core is empty, the clique is optimal (`proven=core-peeling`).
 If the residual core has at most 4,096 vertices, CliqueFox hands it off to the dense solver while mapping all vertex IDs back to the original graph.
 Larger cores use multi-worker sparse local search with periodic peeling checks.
+A cooperative or adaptive worker that imports a larger clique drops one member and grows from the remaining vertices.
+An improvement over the initial clique must lie entirely in the core.
+
+### Workers and diagnostics
 
 Outside the two structural searches, automatic mode reserves the last worker for fresh starts when at least two workers are available.
 This worker runs the swap search without weighted repair.
@@ -51,7 +68,7 @@ Use `--mode cooperative` to select the previous default.
 
 Use `--diagnostics` to write one JSON record per worker to standard error after the search.
 Each record includes the zero-based worker ID, a `fresh` flag, its final clique (one-based vertex IDs), and a list of local improvements and imports with elapsed seconds.
-The initial singleton may have no event.
+On sparse inputs, each worker starts its history with the initial greedy clique, including when a smaller core goes to the bitset solver.
 Use `--trace` for global improvements, or combine both flags and distinguish worker records by the `worker` field.
 Standard error also includes plain text summaries.
 The reader accepts both `p edge` and `p col` headers.
@@ -91,6 +108,8 @@ The [source and reproduction notes](survey/) include an independent check of the
 
 ## Research archive
 
+The [original Rust comparison](bench/rust/validation/) uses Rust `0d34968` and C++ `e233438`.
+The [replication on Prime](bench/rust/prime/) checks the updated solver against the same C++ reference.
 The [dashboard](docs/index.html) reports results for CliqueFox at `2d28777`.
 The [paired audit](docs/audit.csv) compares that revision with `e311c42`.
 

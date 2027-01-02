@@ -10,6 +10,8 @@ from collections import Counter
 from itertools import combinations
 from pathlib import Path
 
+from proof import check_proof, proof_fields
+
 MODES = ("auto", "fresh", "independent", "cooperative", "adaptive")
 SIZES = (0, 1, 2, 3, 7, 16, 31, 32, 33, 63, 64, 65, 95, 127, 128, 129, 191, 192, 193)
 
@@ -51,7 +53,7 @@ def generate(i):
     eol = "\r\n" if i % 3 == 1 else "\n"
     header = f"c random case {i}{eol}p {'edge' if i % 2 else 'col'} {n} {len(edges)}{eol}"
     records = eol.join(f"e {u} {v}" for u, v in edges)
-    return (header + records + ("" if i % 5 else eol)).encode(), adj
+    return (header + records + ("" if i % 5 else eol)).encode(), adj, labels if i % 8 == 1 else None
 
 
 def check_clique(vs, adj):
@@ -63,7 +65,7 @@ def check_clique(vs, adj):
 
 
 def valid(binary, path, i, cpus):
-    data, adj = generate(i)
+    data, adj, order = generate(i)
     path.write_bytes(data)
     workers = min(cpus, (1, 2, 4, 8, 16)[(i // 5) % 5])
     mode = "auto" if i % 8 == 1 else MODES[i % 5]
@@ -90,6 +92,7 @@ def valid(binary, path, i, cpus):
     result = json.loads(p.stdout)
     vs = result["vertices"]
     check_clique(vs, adj)
+    check_proof(adj, result, proof_fields(p.stderr.splitlines()).get("proven"), order)
     if (
         result["status"] not in ("heuristic", "optimal")
         or result["vertices"] != sorted(vs)

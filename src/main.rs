@@ -17,8 +17,7 @@ fn solve_dense(
     start: Instant,
     end: Instant,
     id_map: Option<&[usize]>,
-    trace_floor: usize,
-    floor_witness: Option<&[usize]>,
+    seed: &[usize],
 ) -> (Vec<usize>, Proof) {
     let profile = Instant::now();
     let n = g.n;
@@ -43,13 +42,14 @@ fn solve_dense(
     }
     let eff_opts = opts.with_mode(local_opts_mode);
     let complete = n > 0 && edges == n.saturating_mul(n - 1) / 2;
+    let matching = n > graph::REPAIR_LIMIT && !complete && g.degree.iter().all(|&d| d >= n - 2);
     let primary = !complete
         && edges > 0
-        && n <= 4096
+        && n <= graph::REPAIR_LIMIT
         && (density >= 0.85
             || (density >= 0.70 && cv >= 0.15)
             || (density >= 0.80 && (n - 1) as f64 * (1. - density) <= 400.));
-    let triples = if auto && !complete && edges > 0 && n <= 4096 && density > 0.9 {
+    let triples = if auto && !complete && edges > 0 && n <= graph::REPAIR_LIMIT && density > 0.9 {
         triples::Triples::detect(g)
     } else {
         None
@@ -75,7 +75,7 @@ fn solve_dense(
     let hybrid = !complete
         && edges > 0
         && !primary
-        && n <= 4096
+        && n <= graph::REPAIR_LIMIT
         && (density >= 0.8
             || (auto
                 && groups.is_none()
@@ -89,6 +89,8 @@ fn solve_dense(
         "edgeless"
     } else if complete {
         "complete"
+    } else if matching {
+        "matching"
     } else if triples.is_some() {
         "triples"
     } else if groups.is_some() {
@@ -107,18 +109,9 @@ fn solve_dense(
         )
     }
     let shared_comp = repair::SharedComplement::new();
-    let (mut result, proof) = parallel::portfolio_mapped(
-        g,
-        &eff_opts,
-        start,
-        end,
-        id_map,
-        trace_floor,
-        floor_witness,
-        |w| {
-            if local_opts_mode == Mode::Fresh {
-                w.fresh = true;
-            }
+    let (mut result, proof) =
+        parallel::portfolio_mapped(g, &eff_opts, start, end, id_map, seed, |w| {
+            w.fresh = opts.fresh(w.index) && groups.is_none() && triples.is_none();
             if n == 0 {
                 w.prove(Proof::Empty);
                 return;
@@ -141,8 +134,6 @@ fn solve_dense(
             {
                 return;
             }
-            w.fresh = local_opts_mode == Mode::Fresh
-                || (auto && groups.is_none() && w.index > 0 && w.index + 1 == opts.threads);
             let mut rank: Vec<_> = (0..n).collect();
             rank.sort_unstable_by_key(|&v| (std::cmp::Reverse(g.degree[v]), v));
             let profile = w.index % 4;
@@ -150,7 +141,7 @@ fn solve_dense(
                 opts.threads == 1 || (auto && opts.threads == 2) || w.index == 1 || profile == 2;
             let dense = !w.fresh && (primary || (hybrid && repair_worker));
             if w.best.is_empty() {
-                if dense && Instant::now() >= end {
+                if n > graph::REPAIR_LIMIT || Instant::now() >= end {
                     let mut allowed = g.full();
                     for &v in &rank {
                         if allowed[v / 64] >> (v % 64) & 1 != 0 {
@@ -160,10 +151,18 @@ fn solve_dense(
                             }
                         }
                     }
+                    if matching {
+                        // Every maximal clique picks one endpoint per missing pair.
+                        w.prove(Proof::Bipartite);
+                        return;
+                    }
                     w.publish();
-                    return;
+                    if w.stopped() {
+                        return;
+                    }
+                } else {
+                    w.consider(&rank[..1]);
                 }
-                w.consider(&rank[..1]);
             }
             if !dense {
                 swap::search(w, &rank, &overlap, end);
@@ -224,46 +223,41 @@ fn solve_sparse(
         eprintln!("{line}");
     }
     let surviving = g.peel_core(k);
-    if surviving.is_empty() {
+    if surviving.is_empty() || Instant::now() >= end {
         let dummy = Graph::empty();
-        let proof = if g.n == 0 {
-            Proof::Empty
+        let proof = if !surviving.is_empty() {
+            Proof::None
         } else if g.edges == 0 {
             Proof::Edgeless
         } else {
             Proof::CorePeeling
         };
-        let (_, _) =
-            parallel::portfolio_mapped(&dummy, opts, start, end, None, k, None, |w| {
-                w.fresh = opts.mode == Mode::Fresh;
-                w.best.clone_from(&seed_best);
-                w.prove(proof);
-            });
+        let (_, _) = parallel::portfolio_mapped(&dummy, opts, start, end, None, &seed_best, |w| {
+            w.fresh = opts.fresh(w.index);
+            w.consider(&seed_best);
+        });
         return Ok((seed_best, proof));
     }
-    if surviving.len() <= graph::DENSE_LIMIT {
+    if surviving.len() <= graph::REPAIR_LIMIT {
         if opts.mode == Mode::Auto {
             eprintln!("core={} handoff=dense", surviving.len());
         }
         let dense = g.induced_dense(&surviving)?;
-        let (sub_best, sub_proof) = solve_dense(
-            &dense,
-            opts,
-            start,
-            end,
-            Some(&surviving),
-            k,
-            Some(&seed_best),
-        );
-        if sub_best.len() > seed_best.len() {
-            return Ok((sub_best, sub_proof));
-        }
+        let (sub_best, sub_proof) =
+            solve_dense(&dense, opts, start, end, Some(&surviving), &seed_best);
         let proof = if sub_proof != Proof::None {
             Proof::CorePeeling
         } else {
             Proof::None
         };
-        return Ok((seed_best, proof));
+        return Ok((
+            if sub_best.len() > k {
+                sub_best
+            } else {
+                seed_best
+            },
+            proof,
+        ));
     }
     if opts.mode == Mode::Auto {
         eprintln!("core={} handoff=sparse-ls", surviving.len());
@@ -287,29 +281,31 @@ fn solve_sparse(
         opts.clone()
     };
     let dummy = Graph::empty();
-    let (best, proof) =
-        parallel::portfolio_mapped(&dummy, &eff_opts, start, end, None, k, None, |w| {
-            w.fresh = opts.mode == Mode::Fresh;
+    Ok(parallel::portfolio_mapped(
+        &dummy,
+        &eff_opts,
+        start,
+        end,
+        None,
+        &seed_best,
+        |w| {
+            w.fresh = opts.fresh(w.index);
             sparse::local_search(core, w, orig, &seed_best);
-        });
-    if best.len() >= seed_best.len() {
-        Ok((best, proof))
-    } else {
-        Ok((seed_best, Proof::None))
-    }
+        },
+    ))
 }
 
 fn solve(opts: Options) -> Result<(), &'static str> {
     let start = Instant::now();
     let end = start.checked_add(opts.budget).ok_or("invalid time limit")?;
-    let input =
+    let (input, count_matches) =
         InputGraph::read(std::fs::File::open(&opts.path).map_err(|_| "cannot open graph")?)?;
     let (mut result, proof) = match input {
-        InputGraph::Dense(g) => solve_dense(&g, &opts, start, end, None, 0, None),
+        InputGraph::Dense(g) => solve_dense(&g, &opts, start, end, None, &[]),
         InputGraph::Sparse(s) => solve_sparse(&s, &opts, start, end)?,
     };
     result.sort_unstable();
-    let status = if let Some(label) = proof.label() {
+    let status = if count_matches && let Some(label) = proof.label() {
         eprintln!("proven={label}");
         "optimal"
     } else {

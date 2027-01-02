@@ -2,7 +2,8 @@
 
 This directory contains benchmarks for the [Rust solver](../../src/).
 The [C++ reference](../../legacy/cliquefox/) is frozen at `e233438`.
-The [validation report](validation/) compares the two implementations at 1, 4, 8 and 16 workers.
+The [original validation report](validation/) compares Rust `0d34968` with the reference at 1, 4, 8 and 16 workers.
+The [replication](prime/) uses the updated solver on a shared Intel Core i7-13700.
 CliqueFox reads DIMACS graphs using only the Rust standard library.
 The solver prints a clique with one-based vertex numbers as JSON.
 A clique gives a lower bound on the maximum size.
@@ -26,6 +27,8 @@ Use `--trace` to record each larger clique and its elapsed time on standard erro
 Use `--diagnostics` for worker histories and samples.
 
 The default mode chooses among bitset local search, weighted repair on the complement, grouped search and search on triples.
+Large sparse inputs use CSR storage and core peeling.
+See the [storage rule and fallbacks](../../README.md#large-graphs).
 Workers use consecutive seeds starting at the specified seed.
 The other modes are `independent`, `cooperative`, `adaptive` and `fresh`.
 
@@ -35,10 +38,14 @@ The other modes are `independent`, `cooperative`, `adaptive` and `fresh`.
 make test
 RUSTFLAGS="" make test
 python3 bench/rust/small.py
-python3 bench/rust/replay.py
+python3 bench/rust/stress.py target/release/cliquefox
 ```
 
-Each build runs eight Rust tests and the [19 CLI tests](../../tests/test_cliquefox.py) shared with C++.
+Each build runs the Rust unit tests and the [CLI tests](../../tests/test_cliquefox.py).
+The frozen C++ reference shares 19 CLI tests.
+The [proof checker](proof.py) checks upper bounds without using reference targets.
+For example, it checks the independent groups on FRB graphs and reconstructs disjoint pairs of nonadjacent vertices on Hamming graphs.
+If it cannot reconstruct a bound, it rejects the claim.
 [Enumeration](small.py) checks every labeled graph on five vertices and all 512 ways to remove edges between two disjoint triples in a complete graph on 12 vertices.
 The six remaining vertices are universal, so we can check the optimum by enumerating subsets of the first six vertices.
 This second family exercises matching on the complement.
@@ -46,7 +53,10 @@ This second family exercises matching on the complement.
 The replay and timing scripts expect the graphs in a sibling checkout of `npbench` under `build/graphs`.
 Set `GRAPHS` to use another directory.
 
-[Replay](replay.py) instruments temporary copies of both solvers and runs one worker on all 121 graphs with seeds 720001 and 720002.
+[Replay](replay.py) is an experiment on the original port.
+To reproduce it, run `python3 bench/rust/replay.py` in a separate checkout at `0740ada`.
+The current Rust solver uses a different initialization and repair schedule.
+The script instruments temporary copies of both solvers and runs one worker on all 121 graphs with seeds 720001 and 720002.
 It limits each search to 64 swap iterations, 4,096 repair steps, 8,192 grouped steps or 2,048 triple steps.
 Early exits and a 15-second time limit still apply.
 The [242 comparisons](replay.csv) check the selected method, a 64-bit fingerprint of the ordered vertex changes, the final generator state, every improving clique and the final result.

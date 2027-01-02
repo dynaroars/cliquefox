@@ -9,6 +9,7 @@ from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from statistics import mean, median
 
+from proof import check_proof
 from run import BINS, GRAPHS, HERE, RAW, ROOT, SUITES, digest, schedule
 
 ARCHIVE = HERE / "timed.jsonl.gz"
@@ -46,19 +47,15 @@ def verify_graph(item):
                     raise ValueError((name, clique))
                 mask |= 1 << v
             previous, best = t, len(clique)
-        if not best or row["final"] not in (
-            {
-                "status": "heuristic",
-                "value": best,
-                "vertices": sorted(row["trace"][-1]["witness"]),
-            },
-            {
-                "status": "optimal",
-                "value": best,
-                "vertices": sorted(row["trace"][-1]["witness"]),
-            },
+        answer = row["final"]
+        if (
+            not best
+            or set(answer) != {"status", "value", "vertices"}
+            or answer["value"] != best
+            or answer["vertices"] != sorted(row["trace"][-1]["witness"])
         ):
-            raise ValueError(row["final"])
+            raise ValueError(answer)
+        check_proof(adj, answer, row.get("proven"))
     return sum(len(r["trace"]) for r in rows)
 
 
@@ -148,6 +145,11 @@ def main(suites=SUITES):
         rows = [r for p in sorted(RAW.glob("*.json")) for r in json.loads(p.read_text())]
     count = verify(rows, suites)
     print(len(rows), "trials,", count, "verified improvements")
+    for solver in sorted({r["solver"] for r in rows}):
+        certified = [r for r in rows if r["solver"] == solver and r.get("proven")]
+        if certified:
+            print(solver, len(certified), "verified optima on",
+                  len({r["graph"] for r in certified}), "graphs")
     data = {(r["graph"], r["seed"], r["solver"]): r for r in rows}
     results = []
     for threads, limit, names, seeds in suites:

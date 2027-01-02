@@ -4,6 +4,7 @@
 !/bench/rust/*/timed.jsonl.gz
 !/bench/rust/coverage/*/timed.jsonl.gz
 !/bench/rust/validation/*/timed.jsonl.gz
+!/bench/rust/prime/*/timed.jsonl.gz
 !/bench/rust/validation/endurance-*.jsonl.gz
 /legacy/amc/amc
 

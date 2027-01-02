@@ -1,7 +1,15 @@
 use crate::sparse::{SparseBuilder, SparseGraph};
 use std::{io::Read, time::Instant};
 
-pub const DENSE_LIMIT: usize = 4096;
+// Repair uses a 64-bit mask of 64-vertex blocks. Bitset swaps have no such limit.
+pub const REPAIR_LIMIT: usize = 4096;
+
+fn use_bitsets(n: usize, declared: usize) -> bool {
+    // One u64 per word vs two u32 adjacency entries per edge. Bound the
+    // allocation even if the header greatly overstates the number of edges.
+    const MAX_WORDS: usize = (128 << 20) / size_of::<u64>();
+    n <= REPAIR_LIMIT || n.saturating_mul(n.div_ceil(64)) <= declared.min(MAX_WORDS)
+}
 
 pub enum InputGraph {
     Dense(Graph),
@@ -127,7 +135,7 @@ impl Graph {
     // A FIFO may have a single writer, so never reopen the input.
     #[cfg(test)]
     pub fn read(file: impl Read) -> Result<Self, &'static str> {
-        match InputGraph::read_inner(file, true)? {
+        match InputGraph::read(file)?.0 {
             InputGraph::Dense(g) => Ok(g),
             InputGraph::Sparse(_) => unreachable!(),
         }
@@ -161,11 +169,7 @@ impl Graph {
 }
 
 impl InputGraph {
-    pub fn read(file: impl Read) -> Result<Self, &'static str> {
-        Self::read_inner(file, false)
-    }
-
-    fn read_inner(mut file: impl Read, force_dense: bool) -> Result<Self, &'static str> {
+    pub fn read(mut file: impl Read) -> Result<(Self, bool), &'static str> {
         let mut buf = vec![0u8; 128 * 1024];
         let mut used = 0;
         let mut result = None;
@@ -187,13 +191,7 @@ impl InputGraph {
             } else {
                 continue;
             };
-            Self::records(
-                &buf[..end],
-                &mut result,
-                &mut declared,
-                &mut count,
-                force_dense,
-            )?;
+            Self::records(&buf[..end], &mut result, &mut declared, &mut count)?;
             if n == 0 {
                 break;
             }
@@ -203,10 +201,11 @@ impl InputGraph {
         if count != declared {
             eprintln!("warning: DIMACS header declares {declared} edges, read {count}")
         }
-        match result.ok_or("missing DIMACS header")? {
-            InputBuilder::Dense(g) => Ok(Self::Dense(g)),
-            InputBuilder::Sparse(s) => Ok(Self::Sparse(s.finish()?)),
-        }
+        let graph = match result.ok_or("missing DIMACS header")? {
+            InputBuilder::Dense(g) => Self::Dense(g),
+            InputBuilder::Sparse(s) => Self::Sparse(s.finish()?),
+        };
+        Ok((graph, count == declared))
     }
 
     fn records(
@@ -214,7 +213,6 @@ impl InputGraph {
         result: &mut Option<InputBuilder>,
         declared: &mut usize,
         count: &mut usize,
-        force_dense: bool,
     ) -> Result<(), &'static str> {
         loop {
             while data.first().is_some_and(|&x| x <= b' ') {
@@ -243,7 +241,7 @@ impl InputGraph {
                     }
                     let n = number(&mut data)?;
                     *declared = number(&mut data)?;
-                    *result = Some(if force_dense || n <= DENSE_LIMIT {
+                    *result = Some(if use_bitsets(n, *declared) {
                         InputBuilder::Dense(Graph::new(n)?)
                     } else {
                         InputBuilder::Sparse(SparseBuilder::new(n, *declared)?)
@@ -375,6 +373,16 @@ pub fn rank_ties(order: &mut [usize], less: impl Fn(usize, usize) -> bool + Copy
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn storage_depends_on_size_and_adjacency_cost() {
+        assert!(use_bitsets(4096, 0));
+        assert!(!use_bitsets(4097, 4097));
+        assert!(use_bitsets(4097, 4097 * 4096 / 2));
+        assert!(use_bitsets(8192, 8192 * 128));
+        assert!(!use_bitsets(8192, 8192 * 128 - 1));
+        assert!(!use_bitsets(100_000, i32::MAX as usize));
+    }
 
     #[test]
     fn partial_records_and_eof() {

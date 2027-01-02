@@ -7,6 +7,8 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import combinations, product
 from pathlib import Path
 
+from proof import check_proof, proof_fields
+
 BINARY = Path(__file__).resolve().parents[2] / "target/release/cliquefox"
 
 
@@ -33,6 +35,11 @@ def check(case):
         )
     answer = json.loads(result.stdout)
     vertices = answer["vertices"]
+    adj = [0] * (n + 1)
+    for u, v in edges:
+        adj[u] |= 1 << v
+        adj[v] |= 1 << u
+    check_proof(adj, answer, proof_fields(result.stderr.splitlines()).get("proven"))
     if n > core:
         expected_plan = "plan=complete" if len(edges) == n * (n - 1) // 2 else "plan=dense-repair"
         if expected_plan not in result.stderr:
